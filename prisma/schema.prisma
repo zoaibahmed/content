@@ -1,0 +1,506 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id              String           @id @default(uuid())
+  email           String           @unique
+  passwordHash    String
+  name            String
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  accounts        Account[]
+  ideas           Idea[]
+  contentProjects ContentProject[]
+}
+
+model Account {
+  id                   String             @id @default(uuid())
+  userId               String
+  user                 User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name                 String
+  platform             String             // Instagram, YouTube, TikTok, Facebook, LinkedIn, Twitter
+  username             String
+  niche                String
+  targetAudience       String
+  language             String             @default("English")
+  country              String             @default("United States")
+  contentTone          String             @default("Professional")
+  contentStyle         String             @default("Educational")
+  postingFrequency     String             @default("Daily")
+  preferredPostingTime String             @default("09:00 AM")
+  automationMode       String             @default("REVIEW") // AUTO, REVIEW, MANUAL
+  isEnabled            Boolean            @default(true)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  brandProfile         BrandProfile?
+  identityProfile      IdentityProfile?
+  automationSetting    AutomationSetting?
+  contentStrategy      ContentStrategy?
+  contentPillars       ContentPillar[]
+  videoPresets         VideoPreset[]
+  researchItems        ResearchItem[]
+  ideas                Idea[]
+  contentProjects      ContentProject[]
+  scripts              Script[]
+  videoJobs            VideoJob[]
+  mediaAssets          MediaAsset[]
+  thumbnails           Thumbnail[]
+  publishingMetadata   PublishingMetadata[]
+  publicationRecords   PublicationRecord[]
+  contentAnalytics     ContentAnalytics[]
+  accountAnalytics     AccountAnalytics[]
+  performanceInsights  PerformanceInsight[]
+  reviewGates          ContentReviewGate[]
+}
+
+model BrandProfile {
+  id             String   @id @default(uuid())
+  accountId      String   @unique
+  account        Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  logoUrl        String?
+  primaryColor   String   @default("#0f172a")
+  secondaryColor String   @default("#64748b")
+  fonts          String   @default("Inter, sans-serif")
+  visualStyle    String   @default("Minimalist, Clean SaaS")
+  updatedAt      DateTime @updatedAt
+}
+
+model IdentityProfile {
+  id          String   @id @default(uuid())
+  accountId   String   @unique
+  account     Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  avatarUrl   String?
+  voiceId     String?  @default("en-US-Standard-A")
+  videoStyle  String   @default("Talking Head")
+  updatedAt   DateTime @updatedAt
+}
+
+model AutomationSetting {
+  id                String   @id @default(uuid())
+  accountId         String   @unique
+  account           Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  preferredDuration String   @default("30-60 seconds")
+  defaultFormat     String   @default("Talking Head")
+  language          String   @default("English")
+  tone              String   @default("Informative")
+  ctaStyle          String   @default("Follow for daily tips")
+  captionStyle      String   @default("Clean with line breaks and key takeaways")
+  hashtagStrategy   String   @default("5 relevant niche hashtags")
+  postingFrequency  String   @default("Daily")
+  approvalMode      String   @default("Manual Review")
+  updatedAt         DateTime @updatedAt
+}
+
+model ResearchItem {
+  id                 String   @id @default(uuid())
+  accountId          String
+  account            Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  topic              String
+  summary            String
+  source             String   @default("Web Trends API")
+  relevance          Float    @default(0.9)
+  trendScore         Int      @default(85)
+  audienceInterest   String   @default("High")
+  contentOpportunity String
+  createdAt          DateTime @default(now())
+}
+
+model Idea {
+  id              String           @id @default(uuid())
+  userId          String
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId       String
+  account         Account          @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  title           String
+  description     String
+  category        String           @default("General")
+  status          String           @default("NEW") // NEW, RESEARCHING, SCORED, APPROVED, REJECTED
+  score           Int              @default(0) // 0-100
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  evaluations     IdeaEvaluation[]
+  hooks           Hook[]
+  contentProjects ContentProject[]
+  scripts         Script[]
+}
+
+model IdeaEvaluation {
+  id                   String   @id @default(uuid())
+  ideaId               String
+  idea                 Idea     @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  overallScore         Int
+  audienceFit          Int      @default(80)
+  timeliness           Int      @default(80)
+  hookPotential        Int      @default(80)
+  novelty              Int      @default(80)
+  productionDifficulty Int      @default(50)
+  reasoning            String
+  strengths            String   // JSON string of array
+  weaknesses           String   // JSON string of array
+  recommendation       String
+  attemptNumber        Int      @default(1)
+  createdAt            DateTime @default(now())
+}
+
+model Hook {
+  id               String          @id @default(uuid())
+  ideaId           String?
+  idea             Idea?           @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  contentProjectId String?
+  contentProject   ContentProject? @relation(fields: [contentProjectId], references: [id], onDelete: SetNull)
+  text             String
+  style            String          // Curiosity, Contrarian, Problem, Question, Bold Claim, Story, List, Urgency
+  score            Int             @default(80)
+  reason           String
+  isSelected       Boolean         @default(false)
+  createdAt        DateTime        @default(now())
+  evaluations      HookEvaluation[]
+}
+
+model HookEvaluation {
+  id               String   @id @default(uuid())
+  hookId           String
+  hook             Hook     @relation(fields: [hookId], references: [id], onDelete: Cascade)
+  attention        Int      @default(80)
+  clarity          Int      @default(80)
+  curiosity        Int      @default(80)
+  relevance        Int      @default(80)
+  speakingQuality  Int      @default(80)
+  score            Int      @default(80)
+  reason           String
+  createdAt        DateTime @default(now())
+}
+
+model ContentProject {
+  id            String    @id @default(uuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId     String
+  account       Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  ideaId        String?
+  idea          Idea?     @relation(fields: [ideaId], references: [id], onDelete: SetNull)
+  title         String
+  contentType   String    @default("Talking Head")
+  status        String    @default("IDEA")
+  scheduledDate DateTime?
+  publishedDate DateTime?
+  views         Int       @default(0)
+  engagement    Float     @default(0.0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  hooks              Hook[]
+  script             Script?
+  videoJobs          VideoJob[]
+  mediaAssets        MediaAsset[]
+  thumbnails         Thumbnail[]
+  publishingMetadata PublishingMetadata?
+  publicationRecords PublicationRecord[]
+  analytics          ContentAnalytics[]
+  reviewGates        ContentReviewGate[]
+}
+
+model Script {
+  id                   String          @id @default(uuid())
+  ideaId               String?
+  idea                 Idea?           @relation(fields: [ideaId], references: [id], onDelete: SetNull)
+  contentProjectId     String?         @unique
+  contentProject       ContentProject? @relation(fields: [contentProjectId], references: [id], onDelete: Cascade)
+  accountId            String
+  account              Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  title                String
+  hookText             String
+  introText            String
+  mainValueText        String
+  examplesText         String
+  ctaText              String
+  fullText             String
+  formatRecommendation String          @default("Talking Head")
+  formatReason         String          @default("High authority delivery")
+  targetDuration       String          @default("60 sec")
+  wordCount            Int             @default(140)
+  currentVersion       Int             @default(1)
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+
+  versions             ScriptVersion[]
+}
+
+model ScriptVersion {
+  id            String   @id @default(uuid())
+  scriptId      String
+  script        Script   @relation(fields: [scriptId], references: [id], onDelete: Cascade)
+  versionNumber Int
+  instruction   String   @default("Initial Script Generation")
+  fullText      String
+  hookText      String
+  introText     String
+  mainValueText String
+  examplesText  String
+  ctaText       String
+  provider      String   @default("Internal AI Service")
+  model         String   @default("Strong Tier Model")
+  createdAt     DateTime @default(now())
+}
+
+model ContentPillar {
+  id          String   @id @default(uuid())
+  accountId   String
+  account     Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  name        String
+  description String
+  createdAt   DateTime @default(now())
+}
+
+model ContentStrategy {
+  id                   String   @id @default(uuid())
+  accountId            String   @unique
+  account              Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  focusTopics          String   @default("Trading Education, Market Analysis")
+  avoidTopics          String   @default("Unverified rumors, High-risk penny stocks")
+  audiencePainPoints   String   @default("Losing money due to emotional trading")
+  ctaStrategy          String   @default("Direct follower to save reel & check bio link")
+  recommendedFrequency  String  @default("Daily")
+  updatedAt            DateTime @updatedAt
+}
+
+model VideoJob {
+  id                String          @id @default(uuid())
+  contentProjectId  String
+  contentProject    ContentProject  @relation(fields: [contentProjectId], references: [id], onDelete: Cascade)
+  accountId         String
+  account           Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  status            String          @default("QUEUED")
+  stage             String          @default("QUEUED")
+  executionMode     String          @default("INTELLIGENT_SIMULATION_FALLBACK")
+  aspectRatio       String          @default("9:16")
+  presetName        String          @default("Standard Video Preset")
+  targetDuration    String          @default("60 sec")
+  audioAssetId      String?
+  presenterAssetId  String?
+  lipsyncAssetId    String?
+  brollPlanJson     String?
+  finalVideoAssetId String?
+  errorMessage      String?
+  startedAt         DateTime?
+  completedAt       DateTime?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  assets            MediaAsset[]
+  jobLogs           VideoJobLog[]
+}
+
+model MediaAsset {
+  id               String          @id @default(uuid())
+  accountId        String
+  account          Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  contentProjectId String?
+  contentProject   ContentProject? @relation(fields: [contentProjectId], references: [id], onDelete: SetNull)
+  videoJobId       String?
+  videoJob         VideoJob?       @relation(fields: [videoJobId], references: [id], onDelete: SetNull)
+  type             String
+  executionMode    String          @default("INTELLIGENT_SIMULATION_FALLBACK")
+  url              String
+  fileSize         Int             @default(1024)
+  duration         Float           @default(30.0)
+  mimeType         String          @default("video/mp4")
+  metadataJson     String?
+  createdAt        DateTime        @default(now())
+}
+
+model VideoPreset {
+  id              String   @id @default(uuid())
+  accountId       String
+  account         Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  name            String
+  aspectRatio     String   @default("9:16")
+  presenterStyle  String   @default("Talking Head")
+  brollStyle      String   @default("Educational Overlay")
+  captionPosition String   @default("Bottom Center")
+  captionFontSize String   @default("Medium (24px)")
+  captionColor    String   @default("#ffffff")
+  createdAt       DateTime @default(now())
+}
+
+model VideoJobLog {
+  id            String   @id @default(uuid())
+  videoJobId    String
+  videoJob      VideoJob @relation(fields: [videoJobId], references: [id], onDelete: Cascade)
+  provider      String
+  operation     String
+  stage         String
+  executionMode String   @default("INTELLIGENT_SIMULATION_FALLBACK")
+  durationMs    Int      @default(0)
+  estimatedCost Float    @default(0.001)
+  status        String   @default("SUCCESS")
+  errorMessage  String?
+  createdAt     DateTime @default(now())
+}
+
+model Thumbnail {
+  id               String          @id @default(uuid())
+  accountId        String
+  account          Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  contentProjectId String?
+  contentProject   ContentProject? @relation(fields: [contentProjectId], references: [id], onDelete: SetNull)
+  imageUrl         String
+  headlineText     String
+  brandStyle       String          @default("Clean Minimalist")
+  fileSize         Int             @default(240000)
+  createdAt        DateTime        @default(now())
+}
+
+model PublishingMetadata {
+  id               String         @id @default(uuid())
+  accountId        String
+  account          Account        @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  contentProjectId String         @unique
+  contentProject   ContentProject @relation(fields: [contentProjectId], references: [id], onDelete: Cascade)
+  platform         String
+  title            String
+  description      String
+  hashtags         String
+  ctaLine          String
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+}
+
+model PublicationRecord {
+  id               String          @id @default(uuid())
+  accountId        String
+  account          Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  contentProjectId String
+  contentProject   ContentProject  @relation(fields: [contentProjectId], references: [id], onDelete: Cascade)
+  platform         String
+  externalPostId   String?
+  postUrl          String?
+  status           String          @default("QUEUED")
+  executionMode    String          @default("SIMULATION_PUBLISHING")
+  scheduledFor     DateTime?
+  publishedAt      DateTime?
+  errorMessage     String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+}
+
+model ContentAnalytics {
+  id               String          @id @default(uuid())
+  accountId        String
+  account          Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  contentProjectId String
+  contentProject   ContentProject  @relation(fields: [contentProjectId], references: [id], onDelete: Cascade)
+  platform         String
+  views            Int             @default(0)
+  likes            Int             @default(0)
+  comments         Int             @default(0)
+  shares           Int             @default(0)
+  saves            Int             @default(0)
+  reach            Int             @default(0)
+  engagementRate   Float           @default(0.0)
+  ctr              Float           @default(0.0)
+  watchTimeSeconds Float           @default(0.0)
+  followersGained  Int             @default(0)
+  executionMode    String          @default("SIMULATION_ANALYTICS")
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+}
+
+model AccountAnalytics {
+  id                 String   @id @default(uuid())
+  accountId          String   @unique
+  account            Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  totalViews         Int      @default(0)
+  totalEngagement    Float    @default(0.0)
+  totalFollowers     Int      @default(0)
+  averageWatchTime   Float    @default(0.0)
+  bestPostingHour    String   @default("09:00 AM")
+  topPerformingTopic  String  @default("Educational Breakdowns")
+  executionMode      String   @default("SIMULATION_ANALYTICS")
+  updatedAt          DateTime @updatedAt
+}
+
+model PerformanceInsight {
+  id                String   @id @default(uuid())
+  accountId         String
+  account           Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  insightType       String
+  recommendation    String
+  confidenceScore   Int      @default(85)
+  impactMultiplier  Float    @default(1.2)
+  appliedToNextIdea Boolean  @default(true)
+  createdAt         DateTime @default(now())
+}
+
+// ==============================================================================
+// PHASE 5 MODELS — PRODUCTION INTEGRATIONS, REVIEW GATES, RETRIES & DLQ
+// ==============================================================================
+
+model ContentReviewGate {
+  id               String         @id @default(uuid())
+  accountId        String
+  account          Account        @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  contentProjectId String
+  contentProject   ContentProject @relation(fields: [contentProjectId], references: [id], onDelete: Cascade)
+  stage            String         // IDEA, SCRIPT, VIDEO, PUBLISHING
+  status           String         @default("PENDING_REVIEW") // PENDING_REVIEW, APPROVED, REVISION_REQUESTED, REJECTED
+  comments         String?
+  reviewedBy       String         @default("Human Admin Reviewer")
+  reviewedAt       DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+}
+
+model SystemErrorLog {
+  id           String   @id @default(uuid())
+  task         String
+  provider     String
+  errorType    String   @default("API_ERROR") // API_ERROR, RENDER_ERROR, NETWORK_TIMEOUT, QUALITY_CHECK_FAIL
+  errorMessage String
+  stackTrace   String?
+  retryCount   Int      @default(0)
+  isResolved   Boolean  @default(false)
+  createdAt    DateTime @default(now())
+}
+
+model DeadLetterJob {
+  id            String   @id @default(uuid())
+  jobType       String   // AI_GENERATION, TTS_SYNTHESIS, VIDEO_RENDER, SOCIAL_PUBLISH
+  payloadJson   String
+  failureReason String
+  status        String   @default("UNRESOLVED") // UNRESOLVED, RETRIED, DISCARDED
+  retryCount    Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model AIRequestLog {
+  id               String   @id @default(uuid())
+  provider         String
+  model            String
+  task             String
+  accountId        String?
+  promptTokens     Int      @default(0)
+  completionTokens Int      @default(0)
+  estimatedCost    Float    @default(0.0)
+  status           String   @default("SUCCESS")
+  errorMessage     String?
+  durationMs       Int      @default(0)
+  createdAt        DateTime @default(now())
+}
+
+model SystemSetting {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  value     String
+  category  String   @default("GENERAL")
+  updatedAt DateTime @updatedAt
+}
