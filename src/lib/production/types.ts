@@ -40,6 +40,7 @@ export interface TTSResponse {
 
 export interface PresenterRequest {
   avatarUrl?: string;
+  audioTrackUrl?: string;
   presenterStyle: string;
   videoStyle: string;
   accountId: string;
@@ -92,6 +93,8 @@ export interface RenderRequest {
   accountId: string;
   brandPrimaryColor?: string;
   captionPosition?: string;
+  sceneMode?: 'DYNAMIC_MULTI_SCENE' | 'CLASSIC_AVATAR' | string;
+  customBrollUrl?: string;
 }
 
 export interface RenderResponse {

@@ -124,6 +124,39 @@ export default function ScriptStudioPage({ params }: { params: { id: string } })
     }
   };
 
+  const handleSelectHook = async (hookText: string) => {
+    setSelectedHookText(hookText);
+    if (!script) return;
+
+    const newFullText = `${hookText}\n\n${script.introText}\n\n${script.mainValueText}\n\n${script.examplesText}\n\n${script.ctaText}`;
+    
+    setScript({
+      ...script,
+      hookText,
+      fullText: newFullText,
+      wordCount: newFullText.split(/\s+/).filter(Boolean).length,
+    });
+
+    try {
+      await fetch('/api/ai/scripts/apply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scriptId: script.id,
+          candidateScript: {
+            ...script,
+            hookText,
+            fullText: newFullText,
+            instruction: 'Selected Spoken Hook',
+          },
+        }),
+      });
+      toast.success('Hook selected and updated in script!');
+    } catch (e) {
+      // Ignore background sync error
+    }
+  };
+
   const handleRegenerateScript = async () => {
     setGeneratingScript(true);
     try {
@@ -179,27 +212,29 @@ export default function ScriptStudioPage({ params }: { params: { id: string } })
   };
 
   const handleApplyCandidate = async () => {
-    if (!candidateScript) return;
+    if (!candidateScript || !script) return;
 
     try {
-      // Re-generate script endpoint with candidate full text
-      const res = await fetch('/api/ai/scripts/generate', {
+      const res = await fetch('/api/ai/scripts/apply', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          contentProjectId: project.id,
-          ideaId: project.ideaId,
-          selectedHook: candidateScript.hookText,
-          targetDuration,
+          scriptId: script.id,
+          candidateScript: {
+            ...candidateScript,
+            instruction: customInstruction || 'Applied AI Revision',
+          },
         }),
       });
       const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to apply script revision');
+
       setScript(data.script);
       setCandidateScript(null);
       setCustomInstruction('');
-      toast.success('Applied candidate script to project!');
-    } catch (error) {
-      toast.error('Failed to apply script');
+      toast.success(`Applied AI revision! (Version ${data.script.currentVersion})`);
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to apply script');
     }
   };
 
@@ -239,9 +274,9 @@ export default function ScriptStudioPage({ params }: { params: { id: string } })
   ];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 animate-in fade-in duration-200">
       {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-200">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-200 dark:border-white/[0.08]">
         <div className="flex items-center gap-4">
           <Link href="/content">
             <Button variant="outline" size="sm">
@@ -250,11 +285,11 @@ export default function ScriptStudioPage({ params }: { params: { id: string } })
           </Link>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-xl font-bold text-zinc-900 tracking-tight">{project?.title}</h2>
+              <h2 className="text-xl font-extrabold text-zinc-900 dark:text-zinc-50 tracking-tight">{project?.title}</h2>
               <Badge variant="purple">Script & Hook Studio</Badge>
             </div>
-            <p className="text-xs text-zinc-500 mt-0.5">
-              Account: <span className="font-semibold text-zinc-800">{project?.account?.name}</span> ({project?.account?.platform})
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+              Account: <span className="font-bold text-zinc-800 dark:text-zinc-200">{project?.account?.name}</span> ({project?.account?.platform})
             </p>
           </div>
         </div>
@@ -263,7 +298,7 @@ export default function ScriptStudioPage({ params }: { params: { id: string } })
           <Button onClick={() => setShowVersionsModal(true)} variant="outline" size="sm" className="gap-2">
             <History className="w-4 h-4" /> Version History ({script?.versions?.length || 1})
           </Button>
-          <Button onClick={handleRegenerateScript} variant="primary" size="sm" disabled={generatingScript}>
+          <Button onClick={handleRegenerateScript} variant="primary" size="sm" disabled={generatingScript} className="gap-2">
             <RefreshCw className={`w-4 h-4 ${generatingScript ? 'animate-spin' : ''}`} />
             Regenerate Script
           </Button>
@@ -275,54 +310,54 @@ export default function ScriptStudioPage({ params }: { params: { id: string } })
         {/* Left Column: Hook Selector & Format Recommendation */}
         <div className="space-y-6">
           {/* Format Recommendation Card */}
-          <Card className="space-y-3 bg-white border border-zinc-200 p-5">
+          <Card className="space-y-3 p-5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-zinc-500 flex items-center gap-1.5">
-                <Video className="w-4 h-4 text-zinc-800" />
+              <span className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
+                <Video className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
                 AI Format Recommendation
               </span>
               <Badge variant="success">{script?.formatRecommendation || 'Talking Head'}</Badge>
             </div>
-            <p className="text-xs text-zinc-600">
+            <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
               {script?.formatReason || 'Talking head format delivers high personal authority and retention for this niche.'}
             </p>
           </Card>
 
           {/* Hook Generator & Selector */}
           <Card className="space-y-4 p-5">
-            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+            <div className="flex items-center justify-between border-b border-zinc-100 dark:border-white/[0.08] pb-3">
               <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-900 flex items-center gap-1.5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
                   <Zap className="w-4 h-4 text-amber-500" />
                   Select Spoken Hook
                 </h3>
-                <p className="text-[11px] text-zinc-500 mt-0.5">First 3 seconds attention hooks</p>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">First 3 seconds attention hooks</p>
               </div>
               <Button onClick={handleRegenerateHooks} variant="outline" size="sm" disabled={generatingHooks}>
                 <RefreshCw className={`w-3.5 h-3.5 ${generatingHooks ? 'animate-spin' : ''}`} />
               </Button>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               {hooks.map((hk, idx) => {
                 const isSelected = selectedHookText === hk.text;
                 return (
                   <div
                     key={hk.id || idx}
-                    onClick={() => setSelectedHookText(hk.text)}
+                    onClick={() => handleSelectHook(hk.text)}
                     className={`p-3.5 rounded-xl border text-xs cursor-pointer transition-all ${
                       isSelected
-                        ? 'border-zinc-900 bg-zinc-900 text-white shadow-sm'
-                        : 'border-zinc-200 bg-zinc-50 text-zinc-800 hover:border-zinc-300'
+                        ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-950 dark:text-indigo-100 ring-2 ring-indigo-500/30'
+                        : 'border-zinc-200 dark:border-white/[0.08] bg-zinc-50/60 dark:bg-[#161926] text-zinc-800 dark:text-zinc-200 hover:border-zinc-300 dark:hover:border-white/[0.15]'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1.5">
-                      <span className={`text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded ${
-                        isSelected ? 'bg-zinc-800 text-zinc-200' : 'bg-zinc-200 text-zinc-700'
+                      <span className={`text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-md ${
+                        isSelected ? 'bg-indigo-600 text-white' : 'bg-zinc-200 dark:bg-white/[0.08] text-zinc-700 dark:text-zinc-300'
                       }`}>
                         {hk.style}
                       </span>
-                      <span className={`font-bold text-[11px] ${isSelected ? 'text-emerald-400' : 'text-emerald-700'}`}>
+                      <span className={`font-bold text-[11px] ${isSelected ? 'text-indigo-700 dark:text-indigo-300' : 'text-emerald-600 dark:text-emerald-400'}`}>
                         Score: {hk.score}/100
                       </span>
                     </div>
@@ -335,8 +370,8 @@ export default function ScriptStudioPage({ params }: { params: { id: string } })
 
           {/* Duration Calibrator */}
           <Card className="space-y-4 p-5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-900 flex items-center gap-1.5">
-              <Sliders className="w-4 h-4 text-zinc-700" />
+            <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
+              <Sliders className="w-4 h-4 text-zinc-700 dark:text-zinc-300" />
               Duration Calibrator
             </h3>
 
@@ -353,9 +388,9 @@ export default function ScriptStudioPage({ params }: { params: { id: string } })
               ]}
             />
 
-            <div className="p-3 bg-zinc-50 border border-zinc-200 rounded-lg flex items-center justify-between text-xs">
-              <span className="text-zinc-500 font-semibold">Actual Script Word Count:</span>
-              <span className="font-bold text-zinc-900">{script?.wordCount || 0} words</span>
+            <div className="p-3 bg-zinc-50/80 dark:bg-[#161926] border border-zinc-200 dark:border-white/[0.08] rounded-xl flex items-center justify-between text-xs">
+              <span className="text-zinc-500 dark:text-zinc-400 font-medium">Actual Script Word Count:</span>
+              <span className="font-bold text-zinc-900 dark:text-zinc-100">{script?.wordCount || 0} words</span>
             </div>
 
             <Button onClick={handleRegenerateScript} variant="outline" size="sm" className="w-full justify-center text-xs">
@@ -368,13 +403,13 @@ export default function ScriptStudioPage({ params }: { params: { id: string } })
         <div className="lg:col-span-2 space-y-6">
           {/* Main Structured Script Card */}
           <Card className="space-y-6 p-6">
-            <div className="flex items-center justify-between border-b border-zinc-100 pb-4">
+            <div className="flex items-center justify-between border-b border-zinc-100 dark:border-white/[0.08] pb-4">
               <div>
-                <h3 className="text-sm font-bold uppercase tracking-wider text-zinc-900 flex items-center gap-2">
-                  <FileText className="w-4 h-4 text-zinc-800" />
+                <h3 className="text-sm font-bold uppercase tracking-wider text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-zinc-800 dark:text-zinc-200" />
                   Spoken Script Version {script?.currentVersion || 1}
                 </h3>
-                <p className="text-xs text-zinc-500 mt-0.5">Structured for natural spoken video delivery</p>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">Structured for natural spoken video delivery</p>
               </div>
 
               <div className="flex items-center gap-2">
@@ -385,6 +420,7 @@ export default function ScriptStudioPage({ params }: { params: { id: string } })
                     navigator.clipboard.writeText(script?.fullText || '');
                     toast.success('Script copied to clipboard');
                   }}
+                  className="gap-1.5"
                 >
                   <Copy className="w-3.5 h-3.5" /> Copy Script
                 </Button>
@@ -392,58 +428,58 @@ export default function ScriptStudioPage({ params }: { params: { id: string } })
             </div>
 
             {/* Script Breakdown Sections */}
-            <div className="space-y-4">
+            <div className="space-y-3.5">
               {/* Hook Section */}
-              <div className="p-4 bg-zinc-50 border border-zinc-200 rounded-xl space-y-1">
-                <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded uppercase">
+              <div className="p-4 bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-800/40 rounded-xl space-y-1">
+                <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/60 px-2 py-0.5 rounded uppercase">
                   1. HOOK (0 - 3 sec)
                 </span>
-                <p className="text-sm font-bold text-zinc-900 mt-2">"{script?.hookText}"</p>
+                <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100 mt-2">"{script?.hookText}"</p>
               </div>
 
               {/* Intro Section */}
-              <div className="p-4 bg-zinc-50 border border-zinc-200 rounded-xl space-y-1">
-                <span className="text-[10px] font-bold text-zinc-600 bg-zinc-200 px-2 py-0.5 rounded uppercase">
+              <div className="p-4 bg-zinc-50/70 dark:bg-[#161926] border border-zinc-200 dark:border-white/[0.08] rounded-xl space-y-1">
+                <span className="text-[10px] font-bold text-zinc-600 dark:text-zinc-400 bg-zinc-200 dark:bg-white/[0.08] px-2 py-0.5 rounded uppercase">
                   2. INTRODUCTION (3 - 10 sec)
                 </span>
-                <p className="text-xs font-medium text-zinc-800 mt-2">{script?.introText}</p>
+                <p className="text-xs font-medium text-zinc-800 dark:text-zinc-200 mt-2 leading-relaxed">{script?.introText}</p>
               </div>
 
               {/* Main Value Section */}
-              <div className="p-4 bg-zinc-50 border border-zinc-200 rounded-xl space-y-1">
-                <span className="text-[10px] font-bold text-sky-700 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded uppercase">
+              <div className="p-4 bg-zinc-50/70 dark:bg-[#161926] border border-zinc-200 dark:border-white/[0.08] rounded-xl space-y-1">
+                <span className="text-[10px] font-bold text-sky-700 dark:text-sky-300 bg-sky-100 dark:bg-sky-950/60 px-2 py-0.5 rounded uppercase">
                   3. MAIN VALUE & BREAKDOWN (10 - 45 sec)
                 </span>
-                <p className="text-xs font-medium text-zinc-800 mt-2 leading-relaxed">{script?.mainValueText}</p>
+                <p className="text-xs font-medium text-zinc-800 dark:text-zinc-200 mt-2 leading-relaxed">{script?.mainValueText}</p>
               </div>
 
               {/* Examples Section */}
-              <div className="p-4 bg-zinc-50 border border-zinc-200 rounded-xl space-y-1">
-                <span className="text-[10px] font-bold text-violet-700 bg-violet-50 border border-violet-200 px-2 py-0.5 rounded uppercase">
+              <div className="p-4 bg-zinc-50/70 dark:bg-[#161926] border border-zinc-200 dark:border-white/[0.08] rounded-xl space-y-1">
+                <span className="text-[10px] font-bold text-violet-700 dark:text-violet-300 bg-violet-100 dark:bg-violet-950/60 px-2 py-0.5 rounded uppercase">
                   4. EXAMPLES & PROOF POINT (45 - 55 sec)
                 </span>
-                <p className="text-xs font-medium text-zinc-800 mt-2 leading-relaxed">{script?.examplesText}</p>
+                <p className="text-xs font-medium text-zinc-800 dark:text-zinc-200 mt-2 leading-relaxed">{script?.examplesText}</p>
               </div>
 
               {/* CTA Section */}
-              <div className="p-4 bg-zinc-50 border border-zinc-200 rounded-xl space-y-1">
-                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded uppercase">
+              <div className="p-4 bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-800/40 rounded-xl space-y-1">
+                <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-900/60 px-2 py-0.5 rounded uppercase">
                   5. CALL TO ACTION (55 - 60 sec)
                 </span>
-                <p className="text-sm font-bold text-zinc-900 mt-2">{script?.ctaText}</p>
+                <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100 mt-2">{script?.ctaText}</p>
               </div>
             </div>
           </Card>
 
           {/* AI Script Revision Assistant */}
-          <Card className="space-y-4 p-6 bg-white border border-zinc-200">
-            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+          <Card className="space-y-4 p-6">
+            <div className="flex items-center justify-between border-b border-zinc-100 dark:border-white/[0.08] pb-3">
               <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-900 flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-zinc-800" />
+                <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
                   AI Script Improvement Assistant
                 </h3>
-                <p className="text-[11px] text-zinc-500 mt-0.5">Request specific revisions to refine the spoken script</p>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">Request specific revisions to refine the spoken script</p>
               </div>
             </div>
 
@@ -454,7 +490,7 @@ export default function ScriptStudioPage({ params }: { params: { id: string } })
                   key={i}
                   onClick={() => handleImproveScript(chip)}
                   disabled={improvingScript}
-                  className="px-3 py-1.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-semibold rounded-lg border border-zinc-200 transition-colors"
+                  className="px-3 py-1.5 bg-zinc-100 dark:bg-[#161926] hover:bg-zinc-200 dark:hover:bg-[#202436] text-zinc-800 dark:text-zinc-200 text-xs font-semibold rounded-xl border border-zinc-200 dark:border-white/[0.08] transition-colors"
                 >
                   {chip}
                 </button>
@@ -480,10 +516,10 @@ export default function ScriptStudioPage({ params }: { params: { id: string } })
               </Button>
             </div>
 
-            {/* Candidate Improved Script Comparison Modal/Box */}
+            {/* Candidate Improved Script Comparison Box */}
             {candidateScript && (
-              <div className="mt-4 p-5 bg-zinc-900 text-white rounded-xl border border-zinc-800 space-y-4">
-                <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+              <div className="mt-4 p-5 bg-zinc-900 dark:bg-[#161926] text-white rounded-2xl border border-zinc-800 dark:border-white/[0.08] space-y-4">
+                <div className="flex items-center justify-between border-b border-zinc-800 dark:border-white/[0.08] pb-3">
                   <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
                     Candidate AI Revision Ready
                   </span>
@@ -513,7 +549,7 @@ export default function ScriptStudioPage({ params }: { params: { id: string } })
         title="Script Version Control History"
       >
         <div className="space-y-4">
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
             Compare past script iterations and restore any previous version.
           </p>
 
@@ -521,18 +557,18 @@ export default function ScriptStudioPage({ params }: { params: { id: string } })
             {script?.versions?.map((ver: any) => (
               <div
                 key={ver.id}
-                className="p-4 border border-zinc-200 bg-zinc-50 rounded-xl space-y-2 text-xs"
+                className="p-4 border border-zinc-200 dark:border-white/[0.08] bg-zinc-50/80 dark:bg-[#161926] rounded-xl space-y-2 text-xs"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-zinc-900">Version {ver.versionNumber}</span>
+                  <span className="font-bold text-zinc-900 dark:text-zinc-100">Version {ver.versionNumber}</span>
                   <span className="text-[11px] text-zinc-400">
                     {new Date(ver.createdAt).toLocaleString()}
                   </span>
                 </div>
-                <p className="text-[11px] text-zinc-600 font-medium">
-                  Instruction: <span className="text-zinc-900 font-semibold">{ver.instruction}</span>
+                <p className="text-[11px] text-zinc-600 dark:text-zinc-400 font-medium">
+                  Instruction: <span className="text-zinc-900 dark:text-zinc-200 font-semibold">{ver.instruction}</span>
                 </p>
-                <p className="text-zinc-800 line-clamp-3 bg-white p-2.5 rounded border border-zinc-200 italic font-mono text-[11px]">
+                <p className="text-zinc-800 dark:text-zinc-300 line-clamp-3 bg-white dark:bg-[#13151f] p-2.5 rounded-lg border border-zinc-200 dark:border-white/[0.08] italic font-mono text-[11px]">
                   "{ver.fullText}"
                 </p>
                 <div className="flex justify-end pt-1">

@@ -21,11 +21,9 @@ export async function GET(request: Request) {
       where,
       include: {
         account: {
-          select: {
-            id: true,
-            name: true,
-            platform: true,
-            username: true,
+          include: {
+            identityProfile: true,
+            automationSetting: true,
           },
         },
         idea: {
@@ -33,6 +31,16 @@ export async function GET(request: Request) {
             id: true,
             title: true,
             score: true,
+          },
+        },
+        script: {
+          select: {
+            id: true,
+            hookText: true,
+            fullText: true,
+            targetDuration: true,
+            formatRecommendation: true,
+            wordCount: true,
           },
         },
       },

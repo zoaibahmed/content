@@ -34,3 +34,11 @@ pnpm-debug.log*
 .DS_Store
 Thumbs.db
 *.tmp
+
+# Media & Generated Outputs
+*.mp4
+scratch/
+public/assets/rendered/
+public/assets/video/
+public/assets/avatars/custom_scene_chat_*
+

@@ -17,6 +17,8 @@ import {
   Youtube,
   Video as TikTokIcon,
   Globe,
+  UserCheck,
+  Sparkles,
 } from 'lucide-react';
 import {
   Card,
@@ -172,13 +174,13 @@ export default function AccountsPage() {
   const getPlatformIcon = (platform: string) => {
     switch (platform) {
       case 'Instagram':
-        return <Instagram className="w-4 h-4 text-zinc-900" />;
+        return <Instagram className="w-3.5 h-3.5 text-pink-500" />;
       case 'YouTube':
-        return <Youtube className="w-4 h-4 text-zinc-900" />;
+        return <Youtube className="w-3.5 h-3.5 text-red-500" />;
       case 'TikTok':
-        return <TikTokIcon className="w-4 h-4 text-zinc-900" />;
+        return <TikTokIcon className="w-3.5 h-3.5 text-indigo-400" />;
       default:
-        return <Globe className="w-4 h-4 text-zinc-900" />;
+        return <Globe className="w-3.5 h-3.5 text-zinc-400" />;
     }
   };
 
@@ -196,39 +198,42 @@ export default function AccountsPage() {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 animate-in fade-in duration-200">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-zinc-200">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-200 dark:border-white/[0.08]">
         <div>
-          <h2 className="text-xl font-bold text-zinc-900 tracking-tight">Social Media Accounts</h2>
-          <p className="text-xs text-zinc-500 mt-0.5">
-            Manage multi-platform brand profiles, automation rules, and content preferences.
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-xl font-black text-zinc-900 dark:text-white tracking-tight">Creator Profiles & Avatars</h2>
+            <Badge variant="purple">Multi-Brand Vault</Badge>
+          </div>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+            Manage your authentic avatar likeness, tone of voice, and multi-channel publishing rules.
           </p>
         </div>
-        <Button onClick={() => setIsModalOpen(true)} variant="primary" size="sm">
-          <Plus className="w-4 h-4" /> Add Account
+        <Button onClick={() => setIsModalOpen(true)} variant="primary" size="sm" className="gap-2">
+          <Plus className="w-4 h-4" /> Add Profile
         </Button>
       </div>
 
       {/* Filter & Search Bar */}
-      <div className="flex flex-col sm:flex-row gap-4 justify-between items-center bg-white p-4 rounded-xl border border-zinc-200 shadow-sm">
+      <div className="flex flex-col sm:flex-row gap-4 justify-between items-center bg-white dark:bg-[#13151f] p-4 rounded-2xl border border-zinc-200/80 dark:border-white/[0.08] shadow-xs">
         <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 absolute left-3 top-3 text-zinc-400" />
+          <Search className="w-4 h-4 absolute left-3 top-3 text-zinc-400 dark:text-zinc-500" />
           <input
             type="text"
             placeholder="Search accounts, niche, or username..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900"
+            className="w-full pl-9 pr-4 py-2 bg-zinc-50 dark:bg-[#161926] border border-zinc-200 dark:border-white/[0.08] rounded-xl text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
           />
         </div>
 
         <div className="flex items-center gap-3 w-full sm:w-auto">
-          <label className="text-xs font-semibold text-zinc-500 shrink-0">Platform:</label>
+          <label className="text-xs font-bold text-zinc-500 dark:text-zinc-400 shrink-0">Platform:</label>
           <select
             value={filterPlatform}
             onChange={(e) => setFilterPlatform(e.target.value)}
-            className="px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-medium text-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900"
+            className="px-3 py-2 bg-zinc-50 dark:bg-[#161926] border border-zinc-200 dark:border-white/[0.08] rounded-xl text-xs font-semibold text-zinc-800 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
           >
             <option value="ALL">All Platforms</option>
             <option value="Instagram">Instagram</option>
@@ -250,11 +255,11 @@ export default function AccountsPage() {
         </div>
       ) : filteredAccounts.length === 0 ? (
         <EmptyState
-          title="No accounts found"
-          description="Add your first social media account to get started with content automation."
+          title="No creator profiles found"
+          description="Add your first brand profile or creator avatar to start generating automated videos."
           action={
             <Button onClick={() => setIsModalOpen(true)} variant="primary" size="sm">
-              <Plus className="w-4 h-4" /> Add First Account
+              <Plus className="w-4 h-4 mr-2" /> Add First Profile
             </Button>
           }
           icon={Users}
@@ -264,23 +269,29 @@ export default function AccountsPage() {
           {filteredAccounts.map((account) => (
             <Card
               key={account.id}
-              className="flex flex-col justify-between hover:border-zinc-300 transition-all space-y-5"
+              className="flex flex-col justify-between hover:border-zinc-300 dark:hover:border-white/[0.15] transition-all space-y-5 relative group"
             >
               {/* Account Card Header */}
               <div className="space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-zinc-100 border border-zinc-200 flex items-center justify-center font-bold text-zinc-800">
-                      {account.name.charAt(0)}
+                    <div className="w-12 h-12 rounded-2xl overflow-hidden border border-zinc-200 dark:border-white/[0.1] bg-zinc-100 dark:bg-zinc-800 shrink-0 shadow-sm">
+                      {account.identityProfile?.avatarUrl ? (
+                        <img src={account.identityProfile.avatarUrl} alt={account.name} className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center font-black text-sm text-zinc-700 dark:text-zinc-200">
+                          {account.name.charAt(0)}
+                        </div>
+                      )}
                     </div>
                     <div>
                       <Link
                         href={`/accounts/${account.id}`}
-                        className="font-bold text-sm text-zinc-900 hover:underline block leading-snug"
+                        className="font-extrabold text-sm text-zinc-900 dark:text-white hover:underline block leading-snug"
                       >
                         {account.name}
                       </Link>
-                      <span className="text-xs text-zinc-500 flex items-center gap-1.5 mt-0.5">
+                      <span className="text-xs text-zinc-400 dark:text-zinc-500 flex items-center gap-1.5 mt-0.5 font-medium">
                         {getPlatformIcon(account.platform)}
                         {account.username}
                       </span>
@@ -290,48 +301,48 @@ export default function AccountsPage() {
                 </div>
 
                 {/* Badges / Niche */}
-                <div className="flex flex-wrap items-center gap-2 pt-1">
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
                   <Badge variant="neutral">{account.niche}</Badge>
                   <Badge variant="info">{account.language}</Badge>
                 </div>
               </div>
 
               {/* Account Card Metadata Details */}
-              <div className="py-3 border-y border-zinc-100 grid grid-cols-2 gap-2 text-xs">
+              <div className="py-3 border-y border-zinc-100 dark:border-white/[0.08] grid grid-cols-2 gap-2 text-xs">
                 <div>
-                  <span className="text-[11px] text-zinc-400 block uppercase font-semibold">
+                  <span className="text-[10px] text-zinc-400 dark:text-zinc-500 block uppercase font-bold">
                     Audience
                   </span>
-                  <span className="font-medium text-zinc-800 truncate block">
+                  <span className="font-semibold text-zinc-800 dark:text-zinc-200 truncate block">
                     {account.targetAudience}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[11px] text-zinc-400 block uppercase font-semibold">
+                  <span className="text-[10px] text-zinc-400 dark:text-zinc-500 block uppercase font-bold">
                     Frequency
                   </span>
-                  <span className="font-medium text-zinc-800 block">
+                  <span className="font-semibold text-zinc-800 dark:text-zinc-200 block">
                     {account.postingFrequency}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[11px] text-zinc-400 block uppercase font-semibold">
-                    Content Tone
+                  <span className="text-[10px] text-zinc-400 dark:text-zinc-500 block uppercase font-bold">
+                    Tone
                   </span>
-                  <span className="font-medium text-zinc-800 block">{account.contentTone}</span>
+                  <span className="font-semibold text-zinc-800 dark:text-zinc-200 block">{account.contentTone}</span>
                 </div>
                 <div>
-                  <span className="text-[11px] text-zinc-400 block uppercase font-semibold">
+                  <span className="text-[10px] text-zinc-400 dark:text-zinc-500 block uppercase font-bold">
                     Status
                   </span>
                   <span
-                    className={`font-semibold text-xs flex items-center gap-1 ${
-                      account.isEnabled ? 'text-emerald-700' : 'text-zinc-400'
+                    className={`font-bold text-xs flex items-center gap-1 ${
+                      account.isEnabled ? 'text-emerald-600 dark:text-emerald-400' : 'text-zinc-400'
                     }`}
                   >
                     {account.isEnabled ? (
                       <>
-                        <CheckCircle className="w-3.5 h-3.5" /> Enabled
+                        <CheckCircle className="w-3.5 h-3.5" /> Active
                       </>
                     ) : (
                       <>
@@ -346,7 +357,7 @@ export default function AccountsPage() {
               <div className="flex items-center justify-between pt-1">
                 <button
                   onClick={() => handleToggleEnable(account)}
-                  className="text-xs font-semibold text-zinc-500 hover:text-zinc-900 transition-colors"
+                  className="text-xs font-bold text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors"
                 >
                   {account.isEnabled ? 'Disable' : 'Enable'}
                 </button>
@@ -354,14 +365,14 @@ export default function AccountsPage() {
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => handleDeleteAccount(account.id, account.name)}
-                    className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                    className="p-1.5 rounded-xl text-zinc-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
                     title="Delete Account"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
                   <Link href={`/accounts/${account.id}`}>
-                    <Button variant="outline" size="sm" className="text-xs">
-                      <Settings className="w-3.5 h-3.5" /> Manage Profile
+                    <Button variant="outline" size="sm" className="text-xs gap-1.5">
+                      <Settings className="w-3.5 h-3.5" /> Manage Avatar
                     </Button>
                   </Link>
                 </div>
@@ -375,13 +386,13 @@ export default function AccountsPage() {
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title="Add New Social Media Account"
+        title="Add New Creator Profile"
       >
         <form onSubmit={handleCreateAccount} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
-              label="Account Name"
-              placeholder="e.g. Stock Market Institute"
+              label="Profile / Channel Name"
+              placeholder="e.g. Daily Tech Radar"
               required
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -405,7 +416,7 @@ export default function AccountsPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
               label="Username / Handle"
-              placeholder="e.g. @stockinstitute"
+              placeholder="e.g. @dailytechradar"
               required
               value={formData.username}
               onChange={(e) => setFormData({ ...formData, username: e.target.value })}
@@ -413,7 +424,7 @@ export default function AccountsPage() {
 
             <Input
               label="Niche / Category"
-              placeholder="e.g. Finance & Stock Market"
+              placeholder="e.g. AI & Emerging Tech"
               required
               value={formData.niche}
               onChange={(e) => setFormData({ ...formData, niche: e.target.value })}
@@ -423,20 +434,20 @@ export default function AccountsPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
               label="Target Audience"
-              placeholder="e.g. Retail Investors & Beginners"
+              placeholder="e.g. Tech Founders & Developers"
               required
               value={formData.targetAudience}
               onChange={(e) => setFormData({ ...formData, targetAudience: e.target.value })}
             />
 
             <Select
-              label="Automation Mode"
+              label="Publishing Mode"
               value={formData.automationMode}
               onChange={(e) => setFormData({ ...formData, automationMode: e.target.value })}
               options={[
                 { value: 'REVIEW', label: 'REVIEW (Manual approval before posting)' },
-                { value: 'AUTO', label: 'AUTO (Fully automated generation & publishing)' },
-                { value: 'MANUAL', label: 'MANUAL (Draft generation only)' },
+                { value: 'AUTO', label: 'AUTO (Autonomous rendering & posting)' },
+                { value: 'MANUAL', label: 'MANUAL (Draft mode only)' },
               ]}
             />
           </div>
@@ -462,7 +473,7 @@ export default function AccountsPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
               label="Content Tone"
-              placeholder="e.g. Authoritative & Educational"
+              placeholder="e.g. High-energy & Insightful"
               value={formData.contentTone}
               onChange={(e) => setFormData({ ...formData, contentTone: e.target.value })}
             />
@@ -474,7 +485,7 @@ export default function AccountsPage() {
             />
           </div>
 
-          <div className="flex justify-end gap-3 pt-4 border-t border-zinc-200">
+          <div className="flex justify-end gap-3 pt-4 border-t border-zinc-200 dark:border-white/[0.08]">
             <Button
               type="button"
               variant="outline"
@@ -483,7 +494,7 @@ export default function AccountsPage() {
               Cancel
             </Button>
             <Button type="submit" variant="primary" disabled={isSubmitting}>
-              {isSubmitting ? 'Saving Account...' : 'Create Account'}
+              {isSubmitting ? 'Saving Profile...' : 'Create Profile'}
             </Button>
           </div>
         </form>

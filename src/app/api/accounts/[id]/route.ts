@@ -2,6 +2,11 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
 
+// Allow up to 10MB body — needed for base64 avatar photo uploads
+export const config = {
+  api: { bodyParser: { sizeLimit: '10mb' } },
+};
+
 export async function GET(
   request: Request,
   { params }: { params: { id: string } }

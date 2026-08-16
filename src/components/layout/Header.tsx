@@ -1,19 +1,31 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Bell, LogOut, User, CheckCircle2, ChevronDown } from 'lucide-react';
+import {
+  Bell,
+  LogOut,
+  Sparkles,
+  ChevronDown,
+  Plus,
+  Zap,
+  CheckCircle2,
+  Video,
+} from 'lucide-react';
 import { toast } from 'sonner';
+import { ThemeToggle } from '../theme/ThemeToggle';
+import { Button } from '../common/UIComponents';
 
-const pageTitles: Record<string, string> = {
-  '/dashboard': 'Dashboard Overview',
-  '/accounts': 'Social Media Accounts',
-  '/ideas': 'Content Ideas Pipeline',
-  '/content': 'Content Projects & Production',
-  '/calendar': 'Content Calendar',
-  '/analytics': 'Performance Analytics',
-  '/ai-insights': 'AI Insights & Strategy',
-  '/settings': 'Application Settings',
+const pageTitles: Record<string, { title: string; subtitle: string }> = {
+  '/dashboard': { title: 'Studio Overview', subtitle: 'Live status across all video projects & viral trends' },
+  '/accounts': { title: 'Creator Profiles', subtitle: 'Manage brand identity, avatars, and voice presets' },
+  '/ideas': { title: 'Viral Idea Hub', subtitle: 'Discover high-engagement video concepts evaluated by AI' },
+  '/content': { title: 'Video Production Studio', subtitle: 'Transform scripts into finished 1080p talking videos' },
+  '/calendar': { title: 'Content Schedule', subtitle: 'Automated multi-platform publishing timeline' },
+  '/analytics': { title: 'Audience & Growth', subtitle: 'Track views, engagement, and algorithmic retention' },
+  '/ai-insights': { title: 'AI Strategy & Advice', subtitle: 'Data-driven recommendations to maximize reach' },
+  '/settings': { title: 'Platform Settings', subtitle: 'API keys, rendering presets, and account configurations' },
 };
 
 export function Header() {
@@ -33,10 +45,9 @@ export function Header() {
       .catch(() => {});
   }, []);
 
-  const title =
-    Object.keys(pageTitles).find((key) => pathname.startsWith(key))
-      ? pageTitles[Object.keys(pageTitles).find((key) => pathname.startsWith(key))!]
-      : 'Dashboard';
+  const pageInfo = Object.keys(pageTitles).find((key) => pathname.startsWith(key))
+    ? pageTitles[Object.keys(pageTitles).find((key) => pathname.startsWith(key))!]
+    : { title: 'Creator Studio', subtitle: 'AI video generation platform' };
 
   const handleLogout = async () => {
     try {
@@ -50,46 +61,53 @@ export function Header() {
   };
 
   return (
-    <header className="h-16 bg-white border-b border-zinc-200 px-8 flex items-center justify-between sticky top-0 z-30 shadow-xs">
-      {/* Page Title */}
+    <header className="h-16 bg-white/80 dark:bg-[#0f111a]/80 backdrop-blur-xl border-b border-zinc-200/80 dark:border-white/[0.08] px-8 flex items-center justify-between sticky top-0 z-30 transition-colors duration-300">
+      {/* Page Title & Breadcrumb */}
       <div>
-        <h1 className="text-lg font-bold text-zinc-900 tracking-tight">{title}</h1>
+        <h1 className="text-base font-extrabold text-zinc-900 dark:text-white tracking-tight leading-tight">
+          {pageInfo.title}
+        </h1>
+        <p className="text-[11px] text-zinc-400 dark:text-zinc-500 font-medium hidden sm:block">
+          {pageInfo.subtitle}
+        </p>
       </div>
 
       {/* Right Controls */}
-      <div className="flex items-center gap-4">
-        {/* Notifications Dropdown */}
+      <div className="flex items-center gap-3">
+        {/* Quick Action Button */}
+        <Link href="/content" className="hidden sm:block">
+          <Button variant="primary" size="sm" className="gap-1.5 shadow-sm">
+            <Plus className="w-3.5 h-3.5" />
+            <span>Create Video</span>
+          </Button>
+        </Link>
+
+        {/* Theme Switcher */}
+        <ThemeToggle />
+
+        {/* Notifications */}
         <div className="relative">
           <button
             onClick={() => setShowNotifications(!showNotifications)}
-            className="p-2 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-colors relative"
+            className="p-2 rounded-xl text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-white/[0.06] border border-transparent dark:border-transparent transition-all relative"
             title="Notifications"
           >
-            <Bell className="w-5 h-5" />
-            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-500" />
+            <Bell className="w-4 h-4" />
+            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#0f111a]" />
           </button>
 
           {showNotifications && (
-            <div className="absolute right-0 mt-2 w-80 bg-white rounded-xl border border-zinc-200 shadow-lg py-2 z-50">
-              <div className="px-4 py-2 border-b border-zinc-100 flex items-center justify-between">
-                <span className="text-xs font-bold text-zinc-900">Notifications</span>
-                <span className="text-[10px] text-zinc-500 bg-zinc-100 px-2 py-0.5 rounded-full">
-                  System
-                </span>
+            <div className="absolute right-0 mt-2 w-80 bg-white dark:bg-[#13151f] rounded-2xl border border-zinc-200 dark:border-white/[0.08] shadow-2xl py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+              <div className="px-4 py-2.5 border-b border-zinc-100 dark:border-white/[0.08] flex items-center justify-between">
+                <span className="text-xs font-bold text-zinc-900 dark:text-white">Recent Updates</span>
+                <span className="text-[10px] text-zinc-400 dark:text-zinc-500 font-bold uppercase">Live</span>
               </div>
-              <div className="divide-y divide-zinc-100">
-                <div className="px-4 py-3 text-xs hover:bg-zinc-50 flex items-start gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+              <div className="divide-y divide-zinc-100 dark:divide-white/[0.06]">
+                <div className="px-4 py-3 text-xs hover:bg-zinc-50 dark:hover:bg-white/[0.03] flex items-start gap-2.5 transition-colors">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
                   <div>
-                    <p className="font-semibold text-zinc-900">Phase 1 Initialized</p>
-                    <p className="text-zinc-500 mt-0.5">Database schema and multi-account system ready.</p>
-                  </div>
-                </div>
-                <div className="px-4 py-3 text-xs hover:bg-zinc-50 flex items-start gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-semibold text-zinc-900">Automation Settings Saved</p>
-                    <p className="text-zinc-500 mt-0.5">Default account rules configured.</p>
+                    <p className="font-bold text-zinc-900 dark:text-zinc-100">AI Video Engine Ready</p>
+                    <p className="text-zinc-500 dark:text-zinc-400 mt-0.5 text-[11px]">FLUX Realism & Lip Sync engines active.</p>
                   </div>
                 </div>
               </div>
@@ -97,39 +115,39 @@ export function Header() {
           )}
         </div>
 
-        <div className="h-6 w-px bg-zinc-200" />
+        <div className="h-4 w-px bg-zinc-200 dark:bg-white/[0.08]" />
 
         {/* User Profile */}
         <div className="relative">
           <button
             onClick={() => setShowUserMenu(!showUserMenu)}
-            className="flex items-center gap-3 p-1.5 rounded-lg hover:bg-zinc-100 transition-colors"
+            className="flex items-center gap-2.5 p-1 rounded-xl hover:bg-zinc-100 dark:hover:bg-white/[0.06] transition-all"
           >
-            <div className="w-8 h-8 rounded-full bg-zinc-900 text-white flex items-center justify-center font-bold text-xs">
-              {user?.name ? user.name.charAt(0).toUpperCase() : 'A'}
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-purple-600 text-white flex items-center justify-center font-black text-xs shadow-md shadow-indigo-500/20">
+              {user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
             </div>
             <div className="text-left hidden md:block">
-              <p className="text-xs font-semibold text-zinc-900 leading-none">
-                {user?.name || 'Administrator'}
+              <p className="text-xs font-bold text-zinc-900 dark:text-white leading-none">
+                {user?.name || 'Creator'}
               </p>
-              <p className="text-[11px] text-zinc-500 mt-0.5 leading-none">
+              <p className="text-[10px] text-zinc-400 dark:text-zinc-500 mt-0.5 leading-none">
                 {user?.email || 'admin@contentauto.com'}
               </p>
             </div>
-            <ChevronDown className="w-4 h-4 text-zinc-400" />
+            <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
           </button>
 
           {showUserMenu && (
-            <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl border border-zinc-200 shadow-lg py-1.5 z-50">
-              <div className="px-4 py-2 border-b border-zinc-100">
-                <p className="text-xs font-semibold text-zinc-900">{user?.name || 'Admin User'}</p>
-                <p className="text-xs text-zinc-500 truncate">{user?.email || 'admin@contentauto.com'}</p>
+            <div className="absolute right-0 mt-2 w-52 bg-white dark:bg-[#13151f] rounded-2xl border border-zinc-200 dark:border-white/[0.08] shadow-2xl py-1.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+              <div className="px-4 py-2.5 border-b border-zinc-100 dark:border-white/[0.08]">
+                <p className="text-xs font-bold text-zinc-900 dark:text-white">{user?.name || 'Creator User'}</p>
+                <p className="text-[10px] text-zinc-400 dark:text-zinc-500 truncate mt-0.5">{user?.email || 'admin@contentauto.com'}</p>
               </div>
               <button
                 onClick={handleLogout}
-                className="w-full flex items-center gap-2.5 px-4 py-2 text-xs text-rose-600 hover:bg-rose-50 font-medium transition-colors"
+                className="w-full flex items-center gap-2.5 px-4 py-2 text-xs text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-semibold transition-colors"
               >
-                <LogOut className="w-4 h-4" />
+                <LogOut className="w-3.5 h-3.5" />
                 <span>Log out</span>
               </button>
             </div>

@@ -8,25 +8,25 @@ import {
   Video,
   Play,
   CheckCircle2,
-  AlertCircle,
   RefreshCw,
   Download,
   Check,
-  Sliders,
   Sparkles,
-  Mic,
-  Film,
+  Clapperboard,
+  Sliders,
+  Wand2,
+  UserCheck,
   Zap,
-  Layers,
-  ShieldCheck,
-  Clock,
-  Info,
+  SlidersHorizontal,
+  Maximize2,
+  Eye,
+  Film,
+  Camera,
 } from 'lucide-react';
 import {
   Card,
   Button,
   Badge,
-  Select,
   SkeletonLoader,
 } from '@/components/common/UIComponents';
 import { toast } from 'sonner';
@@ -35,14 +35,29 @@ export default function VideoStudioPage({ params }: { params: { id: string } }) 
   const router = useRouter();
   const [project, setProject] = useState<any>(null);
   const [activeJob, setActiveJob] = useState<any>(null);
-  const [presets, setPresets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [startingJob, setStartingJob] = useState(false);
   const [approving, setApproving] = useState(false);
 
-  // Controls
+  // Aspect Ratio (9:16 Vertical, 16:9 Landscape, 1:1 Square)
   const [aspectRatio, setAspectRatio] = useState<'9:16' | '16:9' | '1:1'>('9:16');
-  const [selectedPreset, setSelectedPreset] = useState<string>('Standard Video Preset');
+
+  // Avatar Choice
+  const [avatarMode, setAvatarMode] = useState<'ORIGINAL_AVATAR' | 'CUSTOM_SCENE'>('ORIGINAL_AVATAR');
+
+  // Custom Avatar Scene AI Assistant
+  const [sceneInstruction, setSceneInstruction] = useState<string>(
+    'Sitting on a modern studio chair with a wooden table in front, placing both hands comfortably on the table'
+  );
+  const [customSceneImageUrl, setCustomSceneImageUrl] = useState<string | null>(null);
+  const [isGeneratingScene, setIsGeneratingScene] = useState(false);
+
+  const sceneIdeas = [
+    { label: '🪑 Studio Desk Pose', prompt: 'Sitting comfortably in a modern studio chair behind a sleek wooden table with both hands resting on the table' },
+    { label: '📈 Trading Floor Host', prompt: 'Standing in a high-tech financial trading room with dynamic neon market charts and screens in background' },
+    { label: '🎙️ Podcast Studio Setup', prompt: 'Sitting at a warm acoustic podcast studio desk with a broadcast microphone in front and soft studio lighting' },
+    { label: '🏢 Executive Boardroom', prompt: 'Sitting in a luxury glass high-rise boardroom with laptop on table overlooking city skyline' },
+  ];
 
   const fetchStudioData = async () => {
     setLoading(true);
@@ -71,12 +86,6 @@ export default function VideoStudioPage({ params }: { params: { id: string } }) 
           setAspectRatio(singleJobData.job.aspectRatio);
         }
       }
-
-      if (p.accountId) {
-        const presetRes = await fetch(`/api/production/presets/${p.accountId}`);
-        const presetData = await presetRes.json();
-        setPresets(presetData.presets || []);
-      }
     } catch (error) {
       toast.error('Failed to load Video Studio');
     } finally {
@@ -97,7 +106,7 @@ export default function VideoStudioPage({ params }: { params: { id: string } }) 
         const data = await res.json();
         setActiveJob(data.job);
         if (data.job?.status === 'COMPLETED') {
-          toast.success('Video rendering completed successfully!');
+          toast.success('Master video rendered successfully!');
         }
       } catch (e) {
         // Ignore polling error
@@ -107,7 +116,38 @@ export default function VideoStudioPage({ params }: { params: { id: string } }) 
     return () => clearInterval(interval);
   }, [activeJob?.id, activeJob?.status]);
 
-  const handleGenerateVideo = async () => {
+  const handleGenerateCustomScene = async (promptOverride?: string) => {
+    const promptToUse = promptOverride || sceneInstruction;
+    if (!promptToUse.trim()) {
+      toast.error('Please enter a description for the scene or pose');
+      return;
+    }
+
+    setIsGeneratingScene(true);
+    try {
+      const res = await fetch('/api/ai/avatar-scene-chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: promptToUse.trim(),
+          accountId: project?.accountId,
+          avatarUrl: project?.account?.identityProfile?.avatarUrl,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to generate custom avatar scene');
+
+      setCustomSceneImageUrl(data.imageUrl);
+      toast.success('Posed scene generated! Preview updated.');
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setIsGeneratingScene(false);
+    }
+  };
+
+  const handleExecuteRender = async () => {
     if (!project?.script) {
       toast.error('Script is required before generating video');
       return;
@@ -115,13 +155,19 @@ export default function VideoStudioPage({ params }: { params: { id: string } }) 
 
     setStartingJob(true);
     try {
+      const customSceneUrl = (avatarMode === 'CUSTOM_SCENE' && customSceneImageUrl)
+        ? customSceneImageUrl
+        : null;
+
       const res = await fetch('/api/production/jobs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contentProjectId: project.id,
           aspectRatio,
-          presetName: selectedPreset,
+          presetName: 'Standard Video Preset',
+          sceneMode: 'DYNAMIC_MULTI_SCENE',
+          customSceneUrl,
         }),
       });
 
@@ -129,27 +175,11 @@ export default function VideoStudioPage({ params }: { params: { id: string } }) 
       if (!res.ok) throw new Error(data.error || 'Failed to start video production job');
 
       setActiveJob(data.job);
-      toast.success('Video production job queued!');
+      toast.success('AI Video Production started! Rendering in progress...');
     } catch (error: any) {
       toast.error(error.message);
     } finally {
       setStartingJob(false);
-    }
-  };
-
-  const handleRetryStage = async (stage?: string) => {
-    if (!activeJob) return;
-    try {
-      const res = await fetch(`/api/production/jobs/${activeJob.id}/retry`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ stage }),
-      });
-      if (!res.ok) throw new Error('Failed to trigger retry');
-      toast.success(`Retrying stage ${stage || 'pipeline'}...`);
-      fetchStudioData();
-    } catch (error: any) {
-      toast.error(error.message);
     }
   };
 
@@ -161,7 +191,7 @@ export default function VideoStudioPage({ params }: { params: { id: string } }) 
         method: 'POST',
       });
       if (!res.ok) throw new Error('Failed to approve video');
-      toast.success('Video approved and marked ready!');
+      toast.success('Video approved and marked ready for publishing!');
       router.push('/content');
     } catch (error: any) {
       toast.error(error.message);
@@ -179,329 +209,349 @@ export default function VideoStudioPage({ params }: { params: { id: string } }) 
     );
   }
 
-  const stages = [
-    { id: 'QUEUED', label: 'Queued', desc: 'Job queued in production queue' },
-    { id: 'AUDIO_READY', label: 'TTS Audio', desc: 'Synthesizing voiceover audio track' },
-    { id: 'PRESENTER_READY', label: 'Presenter Video', desc: 'Rendering account presenter avatar' },
-    { id: 'LIPSYNC_READY', label: 'Lip Sync', desc: 'Synchronizing presenter video & audio' },
-    { id: 'RENDERING', label: 'FFmpeg Compositor', desc: 'Compositing B-roll overlays & burned-in captions' },
-    { id: 'COMPLETED', label: 'Final Video Ready', desc: 'Quality validation passed' },
-  ];
-
-  const getStageIndex = (status: string) => {
-    switch (status) {
-      case 'QUEUED': return 0;
-      case 'PROCESSING': return 1;
-      case 'AUDIO_READY': return 1;
-      case 'PRESENTER_READY': return 2;
-      case 'LIPSYNC_READY': return 3;
-      case 'RENDERING': return 4;
-      case 'COMPLETED': return 5;
-      default: return 0;
-    }
-  };
-
-  const currentStageIdx = activeJob ? getStageIndex(activeJob.status) : -1;
   const isCompleted = activeJob?.status === 'COMPLETED';
   const isFailed = activeJob?.status === 'FAILED';
+  const isRendering = activeJob && !isCompleted && !isFailed;
+  const userRealAvatarUrl = project?.account?.identityProfile?.avatarUrl || '/assets/sample_face.jpg';
 
-  const executionMode = activeJob?.executionMode || 'INTELLIGENT_SIMULATION_FALLBACK';
-  const isLiveProvider = executionMode === 'LIVE_PROVIDER';
+  const activePresenterPhoto = (avatarMode === 'CUSTOM_SCENE' && customSceneImageUrl)
+    ? customSceneImageUrl
+    : userRealAvatarUrl;
 
   return (
-    <div className="space-y-8">
-      {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-200">
+    <div className="space-y-8 animate-in fade-in duration-300">
+      {/* Studio Header Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-200/80 dark:border-white/[0.08]">
         <div className="flex items-center gap-4">
           <Link href="/content">
             <Button variant="outline" size="sm">
-              <ArrowLeft className="w-4 h-4" /> Back to Content
+              <ArrowLeft className="w-4 h-4" /> Back to Projects
             </Button>
           </Link>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-xl font-bold text-zinc-900 tracking-tight">{project?.title}</h2>
-              <Badge variant="purple">AI Video Production Engine</Badge>
-              {isLiveProvider ? (
-                <Badge variant="success" className="bg-emerald-100 text-emerald-800 border-emerald-300">
-                  LIVE PROVIDER MODE
-                </Badge>
-              ) : (
-                <Badge variant="warning" className="bg-amber-50 text-amber-900 border-amber-300">
-                  SIMULATION FALLBACK MODE
-                </Badge>
-              )}
+              <h2 className="text-xl font-black text-zinc-900 dark:text-white tracking-tight">{project?.title}</h2>
+              <Badge variant="purple">Cinema Stage</Badge>
+              <Badge variant="success">Engine Ready</Badge>
             </div>
-            <p className="text-xs text-zinc-500 mt-0.5">
-              Account: <span className="font-semibold text-zinc-800">{project?.account?.name}</span> ({project?.account?.platform})
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+              Presenter: <span className="font-bold text-zinc-800 dark:text-zinc-200">{project?.account?.name}</span> • Voice: <span className="font-bold text-zinc-800 dark:text-zinc-200">Neural Studio Voice</span>
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-3">
           {isCompleted && (
-            <Button onClick={handleApproveVideo} variant="primary" size="sm" disabled={approving} className="bg-emerald-700 hover:bg-emerald-800">
+            <Button onClick={handleApproveVideo} variant="primary" size="sm" disabled={approving} className="bg-emerald-600 hover:bg-emerald-500 shadow-md shadow-emerald-600/20">
               <Check className="w-4 h-4" />
-              {approving ? 'Approving...' : 'Approve Final Video'}
+              {approving ? 'Approving...' : 'Approve Master Video'}
             </Button>
           )}
-          <Button onClick={handleGenerateVideo} variant="primary" size="sm" disabled={startingJob || (activeJob && !isCompleted && !isFailed)}>
-            <Video className={`w-4 h-4 ${startingJob ? 'animate-spin' : ''}`} />
-            {activeJob ? 'Re-Generate Video' : 'Start Video Generation'}
+          <Button
+            onClick={handleExecuteRender}
+            variant="gradient"
+            size="md"
+            disabled={startingJob || isRendering}
+            className="gap-2 px-6 shadow-xl shadow-indigo-500/20 font-black"
+          >
+            <Zap className={`w-4 h-4 fill-white ${startingJob || isRendering ? 'animate-spin' : ''}`} />
+            {startingJob || isRendering ? 'Rendering Video...' : '⚡ Render Master Video'}
           </Button>
         </div>
       </div>
 
-      {/* Execution Mode Notice Banner */}
-      {!isLiveProvider && (
-        <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl space-y-2 text-xs">
-          <div className="flex items-center justify-between">
-            <span className="font-bold text-amber-900 flex items-center gap-1.5">
-              <Info className="w-4 h-4 text-amber-700" /> Mode Notice: Intelligent Built-in Simulation Engine Active
-            </span>
-            <span className="text-[11px] font-semibold text-amber-800 bg-amber-100 px-2 py-0.5 rounded">
-              Ready for Zero-Code Live Credentials
-            </span>
-          </div>
-          <p className="text-amber-800 text-[11px] leading-relaxed">
-            Rendering is currently running on the built-in Intelligent Simulation Fallback engine (~3.9s latency, ~$0.032/video estimate).
-            To run live provider rendering with ElevenLabs & HeyGen APIs, add your <code className="bg-amber-100 px-1 py-0.5 rounded font-mono text-amber-900">ELEVENLABS_API_KEY</code> and <code className="bg-amber-100 px-1 py-0.5 rounded font-mono text-amber-900">HEYGEN_API_KEY</code> to your <code className="bg-amber-100 px-1 py-0.5 rounded font-mono text-amber-900">.env</code> file. No code changes are required!
-          </p>
-        </div>
-      )}
-
-      {/* Grid Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Left Column: Pre-Production Specs & Controls */}
-        <div className="space-y-6">
-          <Card className="space-y-4 p-5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-900 flex items-center gap-1.5 border-b border-zinc-100 pb-3">
-              <Film className="w-4 h-4 text-zinc-800" />
-              Pre-Production Specs
-            </h3>
-
-            <div className="space-y-3 text-xs">
-              <div>
-                <span className="text-zinc-500 font-medium block mb-1">Selected Spoken Hook:</span>
-                <p className="p-3 bg-zinc-50 rounded-lg border border-zinc-200 text-zinc-900 font-semibold italic">
-                  "{project?.script?.hookText || project?.title}"
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 pt-2">
-                <div className="p-3 bg-zinc-50 rounded-lg border border-zinc-200">
-                  <span className="text-[11px] text-zinc-500 font-semibold block">Presenter Avatar:</span>
-                  <span className="font-bold text-zinc-900 text-xs">{project?.account?.identityProfile?.videoStyle || 'Talking Head'}</span>
+      {/* Main Cinema Grid Layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        {/* Left Column: Director Controls Deck (7 cols) */}
+        <div className="lg:col-span-7 space-y-6">
+          {/* Card 1: Avatar Likeness & Scene Setup */}
+          <Card className="p-6 space-y-6 border-indigo-500/20 dark:border-indigo-500/30">
+            <div className="flex items-center justify-between border-b border-zinc-100 dark:border-white/[0.08] pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-600/20">
+                  <Camera className="w-4 h-4" />
                 </div>
-                <div className="p-3 bg-zinc-50 rounded-lg border border-zinc-200">
-                  <span className="text-[11px] text-zinc-500 font-semibold block">Voice Preset:</span>
-                  <span className="font-bold text-zinc-900 text-xs">{project?.account?.identityProfile?.voiceId || 'Standard Voice'}</span>
+                <div>
+                  <h3 className="text-sm font-extrabold text-zinc-900 dark:text-white">Presenter & Stage Director</h3>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">Choose your real photo or generate a custom studio scene</p>
                 </div>
               </div>
             </div>
-          </Card>
 
-          {/* Render Settings */}
-          <Card className="space-y-5 p-5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-900 flex items-center gap-1.5 border-b border-zinc-100 pb-3">
-              <Sliders className="w-4 h-4 text-zinc-800" />
-              Render Settings & Presets
-            </h3>
+            {/* Avatar Mode Selection */}
+            <div className="space-y-3">
+              <span className="text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300 block">
+                Presenter Likeness:
+              </span>
 
-            <div className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-600 mb-2">
-                  Aspect Ratio
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { id: '9:16', label: '9:16 Vertical', sub: 'Reels / Shorts' },
-                    { id: '16:9', label: '16:9 Landscape', sub: 'YouTube' },
-                    { id: '1:1', label: '1:1 Square', sub: 'Instagram Feed' },
-                  ].map((ratio) => (
-                    <button
-                      key={ratio.id}
-                      type="button"
-                      onClick={() => setAspectRatio(ratio.id as any)}
-                      className={`p-3 rounded-xl border text-center transition-all ${
-                        aspectRatio === ratio.id
-                          ? 'border-zinc-900 bg-zinc-900 text-white font-bold'
-                          : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-zinc-300'
-                      }`}
-                    >
-                      <span className="block text-xs font-bold">{ratio.id}</span>
-                      <span className="text-[10px] opacity-80 block">{ratio.sub}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <Select
-                label="Account Video Preset"
-                value={selectedPreset}
-                onChange={(e) => setSelectedPreset(e.target.value)}
-                options={[
-                  { value: 'Standard Video Preset', label: `${project?.account?.name} Default Preset` },
-                  ...presets.map((pr) => ({ value: pr.name, label: pr.name })),
-                ]}
-              />
-
-              <div className="p-3 bg-zinc-50 border border-zinc-200 rounded-lg space-y-1 text-xs">
-                <span className="font-semibold text-zinc-800 flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                  Account Identity Enforced
-                </span>
-                <p className="text-[11px] text-zinc-500">
-                  Presenter assets & voice parameters are strictly isolated for <span className="font-bold text-zinc-900">{project?.account?.name}</span>.
-                </p>
-              </div>
-
-              <Button onClick={handleGenerateVideo} variant="primary" size="sm" className="w-full justify-center" disabled={startingJob}>
-                <Video className="w-4 h-4" /> Start Asynchronous Render Pipeline
-              </Button>
-            </div>
-          </Card>
-        </div>
-
-        {/* Right Column: Pipeline Stepper & Video Preview */}
-        <div className="lg:col-span-2 space-y-6">
-          <Card className="space-y-6 p-6">
-            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
-              <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-900 flex items-center gap-2">
-                  <Zap className="w-4 h-4 text-zinc-800" />
-                  Asynchronous Production Pipeline Progress
-                </h3>
-                <p className="text-[11px] text-zinc-500 mt-0.5">
-                  Status: <span className="font-bold text-zinc-900 uppercase">{activeJob?.status || 'NOT STARTED'}</span> • Mode: <span className="font-bold text-zinc-900">{executionMode}</span>
-                </p>
-              </div>
-
-              {isFailed && (
-                <Button onClick={() => handleRetryStage()} variant="outline" size="sm" className="text-xs text-rose-600 border-rose-200 bg-rose-50">
-                  <RefreshCw className="w-3.5 h-3.5" /> Retry Job Pipeline
-                </Button>
-              )}
-            </div>
-
-            {/* Stepper */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
-              {stages.map((stg, index) => {
-                const isPassed = currentStageIdx >= index;
-                const isCurrent = currentStageIdx === index && !isCompleted;
-                return (
-                  <div
-                    key={stg.id}
-                    className={`p-3 rounded-xl border flex flex-col justify-between transition-all ${
-                      isPassed
-                        ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                        : isCurrent
-                        ? 'border-zinc-900 bg-zinc-900 text-white animate-pulse'
-                        : 'border-zinc-200 bg-zinc-50 text-zinc-400'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-[10px] font-bold">STAGE 0{index + 1}</span>
-                      {isPassed ? (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                      ) : isCurrent ? (
-                        <RefreshCw className="w-3.5 h-3.5 animate-spin text-white" />
-                      ) : null}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {/* Mode 1: Real Account Avatar */}
+                <button
+                  type="button"
+                  onClick={() => setAvatarMode('ORIGINAL_AVATAR')}
+                  className={`p-4 rounded-2xl border-2 text-left transition-all relative flex flex-col justify-between ${
+                    avatarMode === 'ORIGINAL_AVATAR'
+                      ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 shadow-md ring-2 ring-emerald-500/20'
+                      : 'border-zinc-200 dark:border-white/[0.08] bg-zinc-50/50 dark:bg-[#161926] hover:border-zinc-300 dark:hover:border-white/[0.15]'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 mb-2">
+                    <div className="w-12 h-12 rounded-xl overflow-hidden border border-zinc-300 dark:border-white/[0.1] bg-zinc-200 dark:bg-zinc-800 shrink-0 shadow-sm">
+                      <img src={userRealAvatarUrl} alt="Account Avatar" className="w-full h-full object-cover" />
                     </div>
                     <div>
-                      <h4 className="font-bold text-xs leading-tight">{stg.label}</h4>
-                      <p className="text-[10px] opacity-75 mt-1 line-clamp-2">{stg.desc}</p>
+                      <h4 className="font-extrabold text-xs text-zinc-900 dark:text-white">Real Account Photo</h4>
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400">Direct authentic photo</p>
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          </Card>
+                  <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5" /> 100% Real Photo (0% AI)
+                  </span>
+                  {avatarMode === 'ORIGINAL_AVATAR' && (
+                    <div className="absolute top-3 right-3 bg-emerald-500 text-white rounded-full p-1 shadow">
+                      <Check className="w-3 h-3" />
+                    </div>
+                  )}
+                </button>
 
-          {/* Video Preview Frame */}
-          <Card className="space-y-5 p-6 bg-white border border-zinc-200">
-            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
-              <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-900 flex items-center gap-1.5">
-                  <Play className="w-4 h-4 text-zinc-800" />
-                  Rendered Video Preview ({aspectRatio})
-                </h3>
-                <p className="text-[11px] text-zinc-500 mt-0.5">Burned-in mobile captions • Clean neutral aesthetic</p>
+                {/* Mode 2: Custom Posed Scene */}
+                <button
+                  type="button"
+                  onClick={() => setAvatarMode('CUSTOM_SCENE')}
+                  className={`p-4 rounded-2xl border-2 text-left transition-all relative flex flex-col justify-between ${
+                    avatarMode === 'CUSTOM_SCENE'
+                      ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-950/30 shadow-md ring-2 ring-indigo-500/20'
+                      : 'border-zinc-200 dark:border-white/[0.08] bg-zinc-50/50 dark:bg-[#161926] hover:border-zinc-300 dark:hover:border-white/[0.15]'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 mb-2">
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-indigo-600 to-purple-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                      <Wand2 className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <h4 className="font-extrabold text-xs text-zinc-900 dark:text-white">Custom Posed Studio</h4>
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400">Sitting at desk, podcast mic, etc.</p>
+                    </div>
+                  </div>
+                  <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-bold flex items-center gap-1">
+                    <Sparkles className="w-3.5 h-3.5" /> FLUX Realism Engine
+                  </span>
+                  {avatarMode === 'CUSTOM_SCENE' && (
+                    <div className="absolute top-3 right-3 bg-indigo-600 text-white rounded-full p-1 shadow">
+                      <Check className="w-3 h-3" />
+                    </div>
+                  )}
+                </button>
               </div>
-
-              {isCompleted && (
-                <div className="flex items-center gap-2">
-                  <a
-                    href={activeJob?.assets?.find((a: any) => a.type === 'FINAL_VIDEO')?.url || '#'}
-                    download
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <Button variant="outline" size="sm" className="text-xs gap-1.5">
-                      <Download className="w-3.5 h-3.5" /> Download MP4
-                    </Button>
-                  </a>
-                </div>
-              )}
             </div>
 
-            <div className="flex justify-center bg-zinc-900 rounded-2xl p-6 overflow-hidden min-h-[380px] items-center relative">
-              {isCompleted ? (
-                <div className="flex flex-col items-center space-y-4 w-full max-w-sm">
-                  <div className="w-full bg-black rounded-xl overflow-hidden shadow-2xl border border-zinc-800 relative aspect-[9/16] flex flex-col justify-between p-4 text-white">
-                    <div className="flex items-center justify-between z-10">
-                      <span className="text-[10px] font-bold bg-zinc-800 px-2 py-0.5 rounded opacity-90">
-                        {project?.account?.name}
-                      </span>
-                      <span className="text-[10px] font-mono bg-zinc-800 px-2 py-0.5 rounded opacity-90">
-                        00:60
-                      </span>
-                    </div>
+            {/* Custom Scene AI Director Prompt */}
+            {avatarMode === 'CUSTOM_SCENE' && (
+              <div className="p-5 bg-zinc-50/80 dark:bg-[#161926] border border-indigo-500/30 rounded-2xl space-y-4 text-xs">
+                <div className="flex items-center justify-between border-b border-zinc-200 dark:border-white/[0.08] pb-2.5">
+                  <h4 className="font-extrabold text-xs text-zinc-900 dark:text-white flex items-center gap-1.5">
+                    <Wand2 className="w-4 h-4 text-indigo-500" />
+                    Direct the Scene (Stance, Desk, Lighting, Room):
+                  </h4>
+                  <Badge variant="purple">FLUX Realism</Badge>
+                </div>
 
-                    <div className="my-auto text-center space-y-3 z-10 px-2">
-                      <div className="w-20 h-20 bg-zinc-800 rounded-full mx-auto border-2 border-white flex items-center justify-center font-bold text-lg shadow-lg">
-                        {project?.account?.name?.charAt(0)}
-                      </div>
-                      <p className="text-xs font-semibold text-zinc-200">
-                        [Presenter Avatar Speaking]
-                      </p>
-                    </div>
+                <div className="space-y-3">
+                  <textarea
+                    value={sceneInstruction}
+                    onChange={(e) => setSceneInstruction(e.target.value)}
+                    rows={3}
+                    className="w-full text-xs p-3.5 rounded-xl border border-zinc-200 dark:border-white/[0.08] focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white dark:bg-[#13151f] text-zinc-900 dark:text-white leading-relaxed placeholder:text-zinc-400 dark:placeholder:text-zinc-500 shadow-xs"
+                    placeholder="e.g. Sitting on chair behind wooden table placing hands comfortably on desk..."
+                  />
 
-                    <div className="z-10 bg-black/80 backdrop-blur-xs p-3 rounded-lg border border-zinc-700 text-center">
-                      <p className="text-xs font-bold text-white tracking-wide uppercase leading-tight">
-                        "{project?.script?.hookText}"
-                      </p>
-                    </div>
+                  {/* Suggestion Chips */}
+                  <div className="flex flex-wrap gap-2">
+                    {sceneIdeas.map((idea, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => {
+                          setSceneInstruction(idea.prompt);
+                          handleGenerateCustomScene(idea.prompt);
+                        }}
+                        className="text-[11px] px-3 py-1 bg-white dark:bg-[#13151f] hover:bg-indigo-50 dark:hover:bg-indigo-950/60 border border-zinc-200 dark:border-white/[0.08] rounded-xl text-zinc-700 dark:text-zinc-300 font-semibold transition-colors shadow-2xs"
+                      >
+                        {idea.label}
+                      </button>
+                    ))}
                   </div>
 
-                  <p className="text-xs text-zinc-400 font-mono">
-                    Aspect Ratio: {aspectRatio} • Mode: {executionMode}
-                  </p>
-                </div>
-              ) : (
-                <div className="text-center space-y-3 text-zinc-400">
-                  <Video className="w-12 h-12 mx-auto text-zinc-600 animate-pulse" />
-                  <p className="text-xs font-medium">
-                    {activeJob ? 'Video rendering in progress...' : 'Click "Start Video Generation" to generate preview'}
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {/* Quality Checklist */}
-            {isCompleted && (
-              <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl space-y-2 text-xs">
-                <span className="font-bold text-emerald-900 flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-emerald-700" /> Quality Validation Passed ({executionMode})
-                </span>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-emerald-800 font-medium">
-                  <span className="flex items-center gap-1">✓ TTS Audio Track OK</span>
-                  <span className="flex items-center gap-1">✓ Presenter Avatar OK</span>
-                  <span className="flex items-center gap-1">✓ Lip-Sync Completed</span>
-                  <span className="flex items-center gap-1">✓ Mobile Captions OK</span>
+                  <div className="flex items-center gap-3 pt-1">
+                    <Button
+                      type="button"
+                      onClick={() => handleGenerateCustomScene()}
+                      disabled={isGeneratingScene}
+                      variant="primary"
+                      size="sm"
+                      className="gap-1.5 shadow"
+                    >
+                      <Sparkles className={`w-3.5 h-3.5 ${isGeneratingScene ? 'animate-spin' : ''}`} />
+                      {isGeneratingScene ? 'Generating Real Scene...' : '✨ Generate Scene Photo'}
+                    </Button>
+                    {customSceneImageUrl && (
+                      <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Scene Active in Stage
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
             )}
+
+            {/* Active Presenter Photo Confirmation */}
+            <div className="p-4 bg-indigo-50/50 dark:bg-indigo-950/30 border border-indigo-200/50 dark:border-indigo-800/40 rounded-2xl flex items-center justify-between gap-4 text-xs">
+              <div className="flex items-center gap-3">
+                <div className="w-14 h-16 rounded-xl overflow-hidden border-2 border-indigo-500 shadow-sm shrink-0 bg-zinc-900">
+                  <img src={activePresenterPhoto} alt="Presenter" className="w-full h-full object-cover" />
+                </div>
+                <div>
+                  <h5 className="font-extrabold text-zinc-900 dark:text-white text-xs">
+                    {avatarMode === 'ORIGINAL_AVATAR' ? 'Original Account Likeness Active' : 'Custom Generated Scene Active'}
+                  </h5>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                    Synchronized lip opening/closing, eyelid blinks, and dynamic cuts enabled.
+                  </p>
+                </div>
+              </div>
+              <span className="px-3 py-1 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-extrabold text-[10px] rounded-full shrink-0 flex items-center gap-1">
+                <CheckCircle2 className="w-3 h-3 text-emerald-500" /> Active Host
+              </span>
+            </div>
+          </Card>
+
+          {/* Card 2: Aspect Ratio & Video Specs */}
+          <Card className="p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-zinc-100 dark:border-white/[0.08] pb-3">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-zinc-900 dark:text-white flex items-center gap-2">
+                <Sliders className="w-4 h-4 text-indigo-500" />
+                Video Format & Aspect Ratio
+              </h3>
+              <span className="text-xs font-black text-indigo-600 dark:text-indigo-400">{aspectRatio}</span>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
+              {[
+                { id: '9:16', label: '9:16 Vertical', sub: 'TikTok, Reels, Shorts', icon: '📱' },
+                { id: '16:9', label: '16:9 Landscape', sub: 'YouTube, Desktop', icon: '💻' },
+                { id: '1:1', label: '1:1 Square', sub: 'Instagram Feed', icon: '⏹️' },
+              ].map((ratio) => (
+                <button
+                  key={ratio.id}
+                  type="button"
+                  onClick={() => setAspectRatio(ratio.id as any)}
+                  className={`p-3.5 rounded-2xl border text-center transition-all ${
+                    aspectRatio === ratio.id
+                      ? 'border-indigo-600 bg-indigo-600 text-white font-extrabold shadow-lg shadow-indigo-600/30'
+                      : 'border-zinc-200 dark:border-white/[0.08] bg-zinc-50/50 dark:bg-[#161926] text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-white/[0.15]'
+                  }`}
+                >
+                  <span className="text-base block mb-0.5">{ratio.icon}</span>
+                  <span className="block text-xs font-black">{ratio.label}</span>
+                  <span className={`text-[10px] block mt-0.5 ${aspectRatio === ratio.id ? 'text-indigo-100' : 'text-zinc-400 dark:text-zinc-500'}`}>
+                    {ratio.sub}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </Card>
+        </div>
+
+        {/* Right Column: Cinema Stage Preview (5 cols) */}
+        <div className="lg:col-span-5 space-y-6">
+          <Card className="p-6 space-y-5">
+            <div className="flex items-center justify-between border-b border-zinc-100 dark:border-white/[0.08] pb-3">
+              <div>
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-zinc-900 dark:text-white flex items-center gap-1.5">
+                  <Play className="w-4 h-4 text-indigo-500" />
+                  Cinema Stage Preview ({aspectRatio})
+                </h3>
+                <p className="text-[11px] text-zinc-400 dark:text-zinc-500 mt-0.5">High-definition 1080p master video</p>
+              </div>
+
+              {isCompleted && (
+                <a
+                  href={activeJob?.assets?.find((a: any) => a.type === 'FINAL_VIDEO')?.url || '#'}
+                  download
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <Button variant="outline" size="sm" className="text-xs gap-1.5 font-bold">
+                    <Download className="w-3.5 h-3.5" /> Download MP4
+                  </Button>
+                </a>
+              )}
+            </div>
+
+            {/* Smartphone / Cinema Bezel Frame */}
+            <div className="flex justify-center bg-black rounded-3xl p-4 overflow-hidden min-h-[440px] items-center relative border border-zinc-800 shadow-2xl">
+              {isCompleted ? (
+                <div className="flex flex-col items-center space-y-3 w-full">
+                  {(() => {
+                    const finalAsset = activeJob?.assets?.find((a: any) => a.type === 'FINAL_VIDEO');
+                    const videoUrl = finalAsset?.url;
+                    return videoUrl ? (
+                      <div className="w-full max-w-xs mx-auto">
+                        <video
+                          key={videoUrl}
+                          controls
+                          autoPlay={false}
+                          className="w-full rounded-2xl shadow-2xl border border-zinc-800"
+                          style={{ aspectRatio: aspectRatio === '9:16' ? '9/16' : aspectRatio === '16:9' ? '16/9' : '1/1', background: '#000' }}
+                        >
+                          <source src={videoUrl} type="video/mp4" />
+                          Your browser does not support the video tag.
+                        </video>
+                        <p className="text-[11px] text-zinc-400 font-mono text-center mt-3">
+                          {aspectRatio} • {finalAsset?.duration?.toFixed(0)}s • 1080p Master MP4
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-zinc-400">Video rendered. Fetching preview...</p>
+                    );
+                  })()}
+                </div>
+              ) : isRendering ? (
+                <div className="text-center space-y-4 text-white p-6">
+                  <div className="w-14 h-14 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto shadow-lg shadow-indigo-500/25" />
+                  <div className="space-y-1">
+                    <h4 className="font-extrabold text-sm">Rendering Master Video...</h4>
+                    <p className="text-xs text-zinc-400 max-w-xs">
+                      Stage: <span className="text-indigo-400 font-bold uppercase">{activeJob?.stage || 'RENDERING'}</span>
+                    </p>
+                    <p className="text-[11px] text-zinc-500">
+                      Animating speech lips, eyelid blinking, and compositing animated scenes...
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-center space-y-3 text-zinc-500 p-8">
+                  <div className="w-16 h-16 rounded-3xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mx-auto text-zinc-600 shadow-inner">
+                    <Clapperboard className="w-8 h-8" />
+                  </div>
+                  <p className="text-xs font-bold text-zinc-400 max-w-xs leading-relaxed">
+                    Click <strong>"Render Master Video"</strong> to generate your speech-synchronized video!
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Glowing Action Button */}
+            <Button
+              onClick={handleExecuteRender}
+              disabled={startingJob || isRendering}
+              variant="gradient"
+              size="lg"
+              className="w-full justify-center py-3.5 font-black text-xs gap-2 shadow-xl shadow-indigo-500/25"
+            >
+              <Zap className={`w-4 h-4 fill-white ${startingJob || isRendering ? 'animate-spin' : ''}`} />
+              {startingJob || isRendering ? 'Production in Progress...' : '⚡ Render Master Video Now'}
+            </Button>
           </Card>
         </div>
       </div>

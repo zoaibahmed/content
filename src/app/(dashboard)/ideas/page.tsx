@@ -17,8 +17,7 @@ import {
   Zap,
   TrendingUp,
   FileText,
-  ChevronDown,
-  ChevronUp,
+  Flame,
 } from 'lucide-react';
 import {
   Card,
@@ -57,19 +56,6 @@ export default function IdeasPage() {
     optionalTopic: '',
   });
 
-  // Selected Idea for Evaluation Details Drawer
-  const [selectedEvalIdea, setSelectedEvalIdea] = useState<any | null>(null);
-
-  // Manual Form State
-  const [formData, setFormData] = useState({
-    title: '',
-    description: '',
-    accountId: '',
-    category: 'General',
-    status: 'NEW',
-    score: 0,
-  });
-
   const fetchData = async () => {
     setLoading(true);
     try {
@@ -98,7 +84,7 @@ export default function IdeasPage() {
     fetchData();
   }, []);
 
-  // Run AI Idea Generation Workflow (Research -> Idea Gen -> Evaluation -> Improvement Loop)
+  // Run AI Idea Generation Workflow
   const handleRunAIGeneration = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!aiForm.accountId) {
@@ -109,11 +95,9 @@ export default function IdeasPage() {
     setAIStep('RESEARCHING');
 
     try {
-      // Step 1: Researching
       await new Promise((r) => setTimeout(r, 600));
       setAIStep('GENERATING');
 
-      // Step 2: Generating & Evaluating on Backend
       const res = await fetch('/api/ai/ideas/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -165,6 +149,15 @@ export default function IdeasPage() {
     });
     setIsModalOpen(true);
   };
+
+  const [formData, setFormData] = useState({
+    title: '',
+    description: '',
+    accountId: '',
+    category: 'General',
+    status: 'NEW',
+    score: 75,
+  });
 
   const handleSubmitManual = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -246,52 +239,55 @@ export default function IdeasPage() {
     }
   };
 
-  const getScoreColor = (score: number) => {
-    if (score >= 85) return 'text-emerald-700 bg-emerald-50 border-emerald-200';
-    if (score >= 70) return 'text-amber-700 bg-amber-50 border-amber-200';
-    return 'text-zinc-700 bg-zinc-100 border-zinc-200';
+  const getScoreBadge = (score: number) => {
+    if (score >= 85) return 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/40';
+    if (score >= 70) return 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/40';
+    return 'text-zinc-600 dark:text-zinc-400 bg-zinc-100 dark:bg-white/[0.06] border-zinc-200 dark:border-white/[0.08]';
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 animate-in fade-in duration-200">
       {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-zinc-200">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-200 dark:border-white/[0.08]">
         <div>
-          <h2 className="text-xl font-bold text-zinc-900 tracking-tight">Content Ideas Bank</h2>
-          <p className="text-xs text-zinc-500 mt-0.5">
-            Capture, AI-research, score, and approve ideas before sending to Script & Hook Studio.
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-xl font-black text-zinc-900 dark:text-white tracking-tight">Viral Idea Hub</h2>
+            <Badge variant="purple">AI Evaluated</Badge>
+          </div>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+            Discover, evaluate, and transform trending concepts into complete spoken scripts.
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <Button onClick={() => setIsAIModalOpen(true)} variant="primary" size="sm" className="gap-2">
+          <Button onClick={() => setIsAIModalOpen(true)} variant="gradient" size="sm" className="gap-2 shadow-sm font-bold">
             <Sparkles className="w-4 h-4 text-white" /> Generate AI Ideas
           </Button>
-          <Button onClick={handleOpenCreateModal} variant="outline" size="sm">
+          <Button onClick={handleOpenCreateModal} variant="outline" size="sm" className="gap-1.5">
             <Plus className="w-4 h-4" /> Manual Idea
           </Button>
         </div>
       </div>
 
       {/* Filter & Search Bar */}
-      <div className="flex flex-col sm:flex-row gap-4 justify-between items-center bg-white p-4 rounded-xl border border-zinc-200 shadow-sm">
+      <div className="flex flex-col sm:flex-row gap-4 justify-between items-center bg-white dark:bg-[#13151f] p-4 rounded-2xl border border-zinc-200/80 dark:border-white/[0.08] shadow-xs">
         <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 absolute left-3 top-3 text-zinc-400" />
+          <Search className="w-4 h-4 absolute left-3 top-3 text-zinc-400 dark:text-zinc-500" />
           <input
             type="text"
             placeholder="Search ideas, description, category..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900"
+            className="w-full pl-9 pr-4 py-2 bg-zinc-50 dark:bg-[#161926] border border-zinc-200 dark:border-white/[0.08] rounded-xl text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
           <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-zinc-500">Account:</label>
+            <label className="text-xs font-bold text-zinc-500 dark:text-zinc-400">Account:</label>
             <select
               value={filterAccount}
               onChange={(e) => setFilterAccount(e.target.value)}
-              className="px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-medium text-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900"
+              className="px-3 py-2 bg-zinc-50 dark:bg-[#161926] border border-zinc-200 dark:border-white/[0.08] rounded-xl text-xs font-semibold text-zinc-800 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
             >
               <option value="ALL">All Accounts</option>
               {accounts.map((a) => (
@@ -303,11 +299,11 @@ export default function IdeasPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-zinc-500">Status:</label>
+            <label className="text-xs font-bold text-zinc-500 dark:text-zinc-400">Status:</label>
             <select
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
-              className="px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-medium text-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900"
+              className="px-3 py-2 bg-zinc-50 dark:bg-[#161926] border border-zinc-200 dark:border-white/[0.08] rounded-xl text-xs font-semibold text-zinc-800 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
             >
               <option value="ALL">All Statuses</option>
               <option value="NEW">NEW</option>
@@ -329,8 +325,8 @@ export default function IdeasPage() {
         </div>
       ) : filteredIdeas.length === 0 ? (
         <EmptyState
-          title="No ideas found"
-          description="Use the AI Idea Generator or manually add an idea to get started."
+          title="No viral ideas found"
+          description="Use the AI Trend Generator or manually create an idea to start filling your video queue."
           action={
             <Button onClick={() => setIsAIModalOpen(true)} variant="primary" size="sm">
               <Sparkles className="w-4 h-4 mr-2 text-white" /> Generate AI Ideas
@@ -343,27 +339,27 @@ export default function IdeasPage() {
           {filteredIdeas.map((idea) => (
             <Card
               key={idea.id}
-              className="flex flex-col justify-between hover:border-zinc-300 transition-all space-y-4"
+              className="flex flex-col justify-between hover:border-zinc-300 dark:hover:border-white/[0.15] transition-all space-y-4 relative group"
             >
               {/* Header */}
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 <div className="flex items-start justify-between gap-3">
-                  <span className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider block">
+                  <span className="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-wider block">
                     {idea.account?.name || 'Unassigned'}
                   </span>
                   {getStatusBadge(idea.status)}
                 </div>
 
-                <h3 className="font-bold text-sm text-zinc-900 leading-snug">{idea.title}</h3>
-                <p className="text-xs text-zinc-600 line-clamp-2">{idea.description}</p>
+                <h3 className="font-extrabold text-sm text-zinc-900 dark:text-white leading-snug">{idea.title}</h3>
+                <p className="text-xs text-zinc-600 dark:text-zinc-400 line-clamp-2 leading-relaxed">{idea.description}</p>
               </div>
 
               {/* Score & Category */}
-              <div className="pt-3 border-t border-zinc-100 flex items-center justify-between">
+              <div className="pt-3 border-t border-zinc-100 dark:border-white/[0.08] flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-zinc-500">Virality Score:</span>
+                  <span className="text-xs text-zinc-400 dark:text-zinc-500 font-medium">Virality Score:</span>
                   <span
-                    className={`px-2 py-0.5 text-xs font-bold rounded-md border ${getScoreColor(
+                    className={`px-2 py-0.5 text-xs font-black rounded-lg border ${getScoreBadge(
                       idea.score
                     )}`}
                   >
@@ -374,18 +370,18 @@ export default function IdeasPage() {
               </div>
 
               {/* Actions Footer */}
-              <div className="pt-2 border-t border-zinc-100 flex items-center justify-between">
+              <div className="pt-3 border-t border-zinc-100 dark:border-white/[0.08] flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
                   {idea.status === 'APPROVED' ? (
                     <Link href={`/content`}>
-                      <span className="px-2.5 py-1 text-[11px] font-semibold text-zinc-900 bg-zinc-100 hover:bg-zinc-200 rounded border border-zinc-300 transition-colors flex items-center gap-1">
-                        <FileText className="w-3 h-3 text-zinc-700" /> Script Studio
-                      </span>
+                      <Button variant="primary" size="sm" className="text-[11px] py-1 gap-1">
+                        <FileText className="w-3 h-3" /> Go to Studio
+                      </Button>
                     </Link>
                   ) : (
                     <button
                       onClick={() => handleQuickStatusChange(idea, 'APPROVED')}
-                      className="px-2.5 py-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded border border-emerald-200 transition-colors"
+                      className="px-3 py-1.5 text-[11px] font-extrabold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 rounded-xl border border-emerald-200 dark:border-emerald-800/40 transition-colors"
                       title="Approve Idea & Move to Script Studio"
                     >
                       Approve & Script
@@ -396,14 +392,14 @@ export default function IdeasPage() {
                 <div className="flex items-center gap-1">
                   <button
                     onClick={() => handleOpenEditModal(idea)}
-                    className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-800 hover:bg-zinc-100 transition-colors"
+                    className="p-1.5 rounded-xl text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/[0.08] transition-colors"
                     title="Edit Idea"
                   >
                     <Edit3 className="w-4 h-4" />
                   </button>
                   <button
                     onClick={() => handleDelete(idea.id, idea.title)}
-                    className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                    className="p-1.5 rounded-xl text-zinc-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
                     title="Delete Idea"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -457,17 +453,17 @@ export default function IdeasPage() {
 
           {/* AI Progress Tracker */}
           {aiStep !== 'IDLE' && (
-            <div className="p-4 bg-zinc-50 border border-zinc-200 rounded-xl space-y-3">
-              <div className="flex items-center justify-between text-xs font-semibold text-zinc-900">
+            <div className="p-4 bg-zinc-50 dark:bg-[#161926] border border-zinc-200 dark:border-white/[0.08] rounded-2xl space-y-3">
+              <div className="flex items-center justify-between text-xs font-bold text-zinc-900 dark:text-white">
                 <span className="flex items-center gap-2">
-                  <RefreshCw className="w-4 h-4 animate-spin text-zinc-900" />
+                  <RefreshCw className="w-4 h-4 animate-spin text-indigo-500" />
                   AI Intelligence Engine Active...
                 </span>
-                <span className="text-zinc-500 uppercase">{aiStep}</span>
+                <span className="text-zinc-400 dark:text-zinc-500 uppercase">{aiStep}</span>
               </div>
-              <div className="w-full bg-zinc-200 h-1.5 rounded-full overflow-hidden">
+              <div className="w-full bg-zinc-200 dark:bg-white/[0.08] h-1.5 rounded-full overflow-hidden">
                 <div
-                  className="bg-zinc-900 h-full transition-all duration-500"
+                  className="bg-indigo-600 h-full transition-all duration-500"
                   style={{
                     width:
                       aiStep === 'RESEARCHING'
@@ -482,7 +478,7 @@ export default function IdeasPage() {
                   }}
                 />
               </div>
-              <p className="text-[11px] text-zinc-500">
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
                 {aiStep === 'RESEARCHING' && 'Discovering latest trends and audience interest gaps...'}
                 {aiStep === 'GENERATING' && 'Generating brand-tailored content angles & hooks...'}
                 {aiStep === 'EVALUATING' && 'Evaluating virality scores on audience fit & timeliness...'}
@@ -492,7 +488,7 @@ export default function IdeasPage() {
             </div>
           )}
 
-          <div className="flex justify-end gap-3 pt-4 border-t border-zinc-200">
+          <div className="flex justify-end gap-3 pt-4 border-t border-zinc-200 dark:border-white/[0.08]">
             <Button
               type="button"
               variant="outline"
@@ -503,9 +499,9 @@ export default function IdeasPage() {
             </Button>
             <Button
               type="submit"
-              variant="primary"
+              variant="gradient"
               disabled={aiStep !== 'IDLE'}
-              className="gap-2"
+              className="gap-2 font-bold"
             >
               <Sparkles className="w-4 h-4 text-white" />
               {aiStep !== 'IDLE' ? 'Running AI Engine...' : 'Run AI Idea Generator'}
@@ -569,22 +565,17 @@ export default function IdeasPage() {
               ]}
             />
 
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-600 mb-1.5">
-                Virality Score (0 - 100)
-              </label>
-              <input
-                type="number"
-                min="0"
-                max="100"
-                value={formData.score}
-                onChange={(e) => setFormData({ ...formData, score: Number(e.target.value) })}
-                className="w-full px-3.5 py-2 bg-white border border-zinc-300 rounded-lg text-sm text-zinc-900 focus:ring-2 focus:ring-zinc-900"
-              />
-            </div>
+            <Input
+              label="Virality Score (0 - 100)"
+              type="number"
+              min="0"
+              max="100"
+              value={String(formData.score)}
+              onChange={(e) => setFormData({ ...formData, score: Number(e.target.value) })}
+            />
           </div>
 
-          <div className="flex justify-end gap-3 pt-4 border-t border-zinc-200">
+          <div className="flex justify-end gap-3 pt-4 border-t border-zinc-200 dark:border-white/[0.08]">
             <Button
               type="button"
               variant="outline"

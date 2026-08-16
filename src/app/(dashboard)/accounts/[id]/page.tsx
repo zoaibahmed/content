@@ -382,39 +382,146 @@ export default function AccountDetailPage({ params }: { params: { id: string } }
 
         {/* Tab 3: Identity Profile */}
         {activeTab === 'identity' && (
-          <Card className="space-y-6">
+          <Card className="space-y-8">
             <div>
               <h3 className="text-sm font-bold text-zinc-900 uppercase tracking-wider">
                 AI Avatar & Voice Configuration
               </h3>
               <p className="text-xs text-zinc-500 mt-0.5">
-                Set digital avatar parameters, voice IDs, and video presenter style.
+                Upload your photo to use as a presenter avatar in AI-generated videos.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-              <div className="space-y-4">
-                <Select
-                  label="Voice ID / Preset"
-                  value={identityForm.voiceId}
-                  onChange={(e) => setIdentityForm({ ...identityForm, voiceId: e.target.value })}
-                  options={[
-                    { value: 'en-US-Standard-A', label: 'ElevenLabs - Male Executive (en-US)' },
-                    { value: 'en-US-Neural2-F', label: 'ElevenLabs - Female News Anchor (en-US)' },
-                    { value: 'en-US-Journey-D', label: 'ElevenLabs - Energetic Creator (en-US)' },
-                  ]}
-                />
+            {/* ── Avatar Photo Upload ── */}
+            <div className="flex flex-col sm:flex-row gap-8 items-start">
+              {/* Preview circle */}
+              <div className="flex-shrink-0">
+                <div className="w-28 h-28 rounded-full border-4 border-zinc-200 overflow-hidden bg-zinc-100 flex items-center justify-center shadow-md">
+                  {identityForm.avatarUrl ? (
+                    <img
+                      src={identityForm.avatarUrl}
+                      alt="Avatar preview"
+                      className="w-full h-full object-cover"
+                      onError={() => setIdentityForm({ ...identityForm, avatarUrl: '' })}
+                    />
+                  ) : (
+                    <div className="flex flex-col items-center text-zinc-400">
+                      <Upload className="w-8 h-8 mb-1" />
+                      <span className="text-[10px] font-semibold uppercase tracking-wide">No Photo</span>
+                    </div>
+                  )}
+                </div>
+                {identityForm.avatarUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setIdentityForm({ ...identityForm, avatarUrl: '' })}
+                    className="mt-2 w-28 text-center text-xs text-red-500 hover:text-red-700 font-medium"
+                  >
+                    Remove Photo
+                  </button>
+                )}
+              </div>
 
-                <Select
-                  label="Video Presenter Style"
-                  value={identityForm.videoStyle}
-                  onChange={(e) => setIdentityForm({ ...identityForm, videoStyle: e.target.value })}
-                  options={[
-                    { value: 'Talking Head', label: 'Talking Head' },
-                    { value: 'Faceless B-Roll', label: 'Faceless B-Roll' },
-                    { value: 'Motion Graphics', label: 'Motion Graphics' },
-                  ]}
-                />
+              {/* Upload controls */}
+              <div className="flex-1 space-y-4">
+                {/* File upload button */}
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-600 mb-2">
+                    Upload Photo from Your Computer
+                  </label>
+                  <label
+                    htmlFor="avatar-file-input"
+                    className="inline-flex items-center gap-2 cursor-pointer px-4 py-2 bg-zinc-900 text-white text-xs font-semibold rounded-lg hover:bg-zinc-700 transition-colors"
+                  >
+                    <Upload className="w-4 h-4" />
+                    Choose Photo (JPG, PNG, WEBP)
+                  </label>
+                  <input
+                    id="avatar-file-input"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/jpg"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      if (file.size > 5 * 1024 * 1024) {
+                        toast.error('Photo must be under 5MB');
+                        return;
+                      }
+                      const reader = new FileReader();
+                      reader.onload = (ev) => {
+                        const dataUrl = ev.target?.result as string;
+                        setIdentityForm({ ...identityForm, avatarUrl: dataUrl });
+                        toast.success('Photo loaded! Click Save to apply.');
+                      };
+                      reader.readAsDataURL(file);
+                    }}
+                  />
+                  <p className="text-[11px] text-zinc-400 mt-1">
+                    Best results: square photo, face clearly visible, bright lighting. Max 5MB.
+                  </p>
+                </div>
+
+                {/* OR: Paste a URL */}
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-600 mb-1">
+                    Or Paste a Photo URL
+                  </label>
+                  <input
+                    type="url"
+                    value={identityForm.avatarUrl?.startsWith('data:') ? '' : identityForm.avatarUrl}
+                    onChange={(e) => setIdentityForm({ ...identityForm, avatarUrl: e.target.value })}
+                    placeholder="https://example.com/your-photo.jpg"
+                    className="w-full border border-zinc-300 rounded-lg px-3 py-2 text-sm text-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900"
+                  />
+                  <p className="text-[11px] text-zinc-400 mt-1">
+                    Works with any direct image URL. Upload to{' '}
+                    <a href="https://imgbb.com" target="_blank" rel="noopener noreferrer" className="text-blue-500 underline">imgbb.com</a>{' '}
+                    (free) and paste the link here.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* ── Voice & Style Settings ── */}
+            <div className="border-t border-zinc-100 pt-6 grid grid-cols-1 sm:grid-cols-2 gap-6">
+              <Select
+                label="Voice Preset (for AI narration)"
+                value={identityForm.voiceId}
+                onChange={(e) => setIdentityForm({ ...identityForm, voiceId: e.target.value })}
+                options={[
+                  { value: 'en-US-Neural2-F', label: '🎙️ Jenny — Female Neural (Free, Edge TTS)' },
+                  { value: 'en-US-Neural2-M', label: '🎙️ Guy — Male Neural (Free, Edge TTS)' },
+                  { value: 'en-US-Journey-D', label: '🎙️ Aria — Energetic Creator (Free, Edge TTS)' },
+                  { value: 'en-GB-Neural2-B', label: '🎙️ Ryan — British Male (Free, Edge TTS)' },
+                  { value: 'en-US-Standard-A', label: '💎 Executive Male (ElevenLabs — needs key)' },
+                ]}
+              />
+
+              <Select
+                label="Video Presenter Style"
+                value={identityForm.videoStyle}
+                onChange={(e) => setIdentityForm({ ...identityForm, videoStyle: e.target.value })}
+                options={[
+                  { value: 'Talking Head', label: 'Talking Head (Avatar speaks to camera)' },
+                  { value: 'Faceless B-Roll', label: 'Faceless B-Roll (No face, voice only)' },
+                  { value: 'Motion Graphics', label: 'Motion Graphics (Text animations)' },
+                ]}
+              />
+            </div>
+
+            {/* Status indicator */}
+            <div className={`rounded-xl p-4 text-sm flex items-start gap-3 ${identityForm.avatarUrl ? 'bg-green-50 border border-green-200' : 'bg-amber-50 border border-amber-200'}`}>
+              <span className="text-2xl">{identityForm.avatarUrl ? '✅' : '⚠️'}</span>
+              <div>
+                <p className={`font-semibold ${identityForm.avatarUrl ? 'text-green-800' : 'text-amber-800'}`}>
+                  {identityForm.avatarUrl ? 'Avatar photo is set!' : 'No avatar photo yet'}
+                </p>
+                <p className={`text-xs mt-0.5 ${identityForm.avatarUrl ? 'text-green-600' : 'text-amber-600'}`}>
+                  {identityForm.avatarUrl
+                    ? 'Your photo will appear in AI-generated videos. Click Save Profile to confirm.'
+                    : 'Upload a photo above to use your face as the AI video presenter avatar.'}
+                </p>
               </div>
             </div>
           </Card>
